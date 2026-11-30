@@ -4,6 +4,7 @@ import clsx from "clsx";
 import { useMemo, useRef, useState } from "react";
 import { Eye, FileUp, Lock, Plus, Trash2, Upload, Vault } from "lucide-react";
 import { Badge, Button, Field, IconButton, Input, Modal, Select, TextArea } from "./ui";
+import { GuideLink } from "./GuideLink";
 import { applyImport, parseDotenv, planImport, type ImportMode, type ImportStatus } from "@/lib/apps/dotenv";
 
 
@@ -113,7 +114,7 @@ export function AppForm({
         </Select>
       </Field>
 
-      <Field label="Source">
+      <Field label="Source" hint={<>DeployNow runs images, Dockerfiles and compose files. <GuideLink topic="prepare-app">What does my app need?</GuideLink></>}>
         <div className="grid sm:grid-cols-2 gap-2">
           {Object.entries(SOURCE_LABELS).map(([k, label]) => (
             <button

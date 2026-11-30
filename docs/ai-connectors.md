@@ -20,11 +20,21 @@ A connection acts as you, capped at the level you picked, and never above your o
 
 | Level | Tools |
 |---|---|
-| Read only | `list_endpoints`, `list_containers`, `inspect_container`, `container_stats`, `host_metrics`, `list_projects`, `get_app`, `list_deployments`, `get_monitoring` |
+| Read only | `prepare_app_for_deploynow`, `get_guide`, `list_endpoints`, `list_containers`, `inspect_container`, `container_stats`, `host_metrics`, `list_projects`, `get_app`, `list_deployments`, `get_monitoring` |
 | Operate | the above, plus `container_logs`, `control_container` (start, stop, restart, pause, kill), `deploy_app`, `get_deployment` (with its log), `rollback_app`, `cancel_deployment`, `list_backup_policies`, `list_backup_runs`, `get_backup_run`, `run_backup`, `list_tasks`, `run_task`, `list_activity` |
 | Admin | the above, plus `set_app_env` (add, change or remove environment variables and secrets) |
 
 Each tool calls the same API route the UI uses, so it gets the same permission checks and audit events.
+
+### Preparing an app and reading the guide
+
+Say *"prepare this app for deploy in DeployNow"* in a chat or coding agent that has DeployNow connected. The assistant fetches DeployNow's requirements (Dockerfile, health check, CI image build, compose rules, `.env.example`, `DEPLOY.md`) and works through them in your repository. They come from [the guide](guide/prepare-app.md), with this server's address filled in, and are offered three ways so every client finds them:
+
+- the **prompt** `prepare_app_for_deploynow` (clients that show MCP prompts list it as a command), with an optional `notes` argument,
+- the **tool** `prepare_app_for_deploynow`, which the server instructions tell the assistant to call first,
+- the **resources** `deploynow://guide/<topic>`, one per guide page; `get_guide` reads the same pages as a tool.
+
+For coding agents there is also a plugin: **Guide → Prepare an app with AI** downloads it for Claude Code (skill, `/deploynow:prepare`, `/deploynow:deploy` and this server's MCP connection) or OpenAI Codex (skill, `AGENTS.md` and the `config.toml` entry). The public copies are in [`plugins/`](../plugins), and this repository is a Claude Code marketplace: `/plugin marketplace add encorp-io/deploynow`, then `/plugin install deploynow@deploynow` (set `DEPLOYNOW_URL` for the connection).
 
 Never available to an AI app: deleting anything, revealing secret values, the container console, restores, recovery kits, and changing users, SSO, tokens or instance settings. Secret values are write-only, and `inspect_container` hides every environment variable value.
 

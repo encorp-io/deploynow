@@ -15,6 +15,7 @@ import { AppRegistryLogin } from "@/components/RegistryLogins";
 import { AppUpdates, type AppUpdatesValue, type TagUpdate } from "@/components/AppUpdates";
 import ContainerLogs from "@/components/ContainerLogs";
 import ResourceHistory from "@/components/ResourceHistory";
+import { GuideLink } from "@/components/GuideLink";
 import { AppForm, appStatusTone, emptyApp, EnvEditor, SOURCE_LABELS, type AppFormValue, type EnvRow } from "@/components/apps";
 
 const ContainerConsole = dynamic(() => import("@/components/ContainerConsole"), { ssr: false });
@@ -518,7 +519,8 @@ export default function AppPage({ params }: { params: Promise<{ id: string }> })
             {isCompose
               ? "These values are available to the compose file as ${NAME}, and are written to .env next to it: load them all into a service with `env_file: .env`, or pass one through with `environment: [NAME]`."
               : "Passed to the container as environment variables."}{" "}
-            Secrets are encrypted and never shown again; Vault values are read from Vault at each deploy. Both are masked in deploy logs.
+            Secrets are encrypted and never shown again; Vault values are read from Vault at each deploy. Both are masked in deploy logs.{" "}
+            <GuideLink topic="environment">Variables and secrets</GuideLink>
           </p>
           {app.can.secrets ? (
             <>
@@ -559,7 +561,8 @@ export default function AppPage({ params }: { params: Promise<{ id: string }> })
             </p>
           ) : (
             <p className="text-sm text-text-muted">
-              Traffic is routed by {app.endpoint.proxyMode === "managed" ? "DeployNow's Traefik" : "the existing Traefik"} on {app.endpoint.name}. Point the domain&apos;s DNS at that machine; HTTPS certificates come from Let&apos;s Encrypt.
+              Traffic is routed by {app.endpoint.proxyMode === "managed" ? "DeployNow's Traefik" : "the existing Traefik"} on {app.endpoint.name}. Point the domain&apos;s DNS at that machine; HTTPS certificates come from Let&apos;s Encrypt.{" "}
+              <GuideLink topic="domains">Domains and HTTPS</GuideLink>
             </p>
           )}
           {app.domains.length === 0 && app.endpoint.proxyMode !== "none" && <p className="text-sm text-text-primary">No domains yet. Add the first one below.</p>}

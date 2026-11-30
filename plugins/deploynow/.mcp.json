@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "deploynow": {
+      "type": "http",
+      "url": "${DEPLOYNOW_URL}/mcp"
+    }
+  }
+}

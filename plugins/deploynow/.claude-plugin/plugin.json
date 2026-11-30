@@ -1,0 +1,20 @@
+{
+  "name": "deploynow",
+  "version": "1.1.0",
+  "description": "Prepare any repository for DeployNow (Dockerfile, CI image, compose, .env.example, health check) and deploy it from your AI assistant.",
+  "author": {
+    "name": "encorp.ai",
+    "url": "https://encorp.ai"
+  },
+  "homepage": "https://deploynow.encorp.ai",
+  "repository": "https://github.com/encorp-io/deploynow",
+  "license": "MIT",
+  "keywords": [
+    "deploynow",
+    "deploy",
+    "docker",
+    "compose",
+    "self-hosted",
+    "mcp"
+  ]
+}

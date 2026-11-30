@@ -30,6 +30,7 @@ import * as runRoute from "@/app/api/backups/runs/[id]/route";
 import * as tasksRoute from "@/app/api/tasks/route";
 import * as taskRoute from "@/app/api/tasks/[id]/route";
 import * as activityRoute from "@/app/api/activity/route";
+import { GUIDE_TOPICS, guideMarkdown, guideTopic, prepareAppInstructions } from "../guide";
 
 // Route handlers type their params precisely; here they are called generically
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -43,6 +44,11 @@ export interface ToolContext {
 }
 
 export class ToolError extends Error {}
+
+/** A tool result that is Markdown for the assistant to read, sent as text rather than JSON. */
+export class MarkdownResult {
+  constructor(readonly text: string) {}
+}
 
 export interface Tool {
   name: string;
@@ -131,6 +137,35 @@ function thin<T>(rows: T[], max = 60): T[] {
 // ── the tools ─────────────────────────────────────────────────────────────────
 
 export const TOOLS: Tool[] = [
+  {
+    name: "prepare_app_for_deploynow",
+    title: "Prepare an app for DeployNow",
+    description:
+      "Get DeployNow's instructions for making a repository deployable: the Dockerfile, health check, GitHub Actions image build, docker-compose rules, .env.example and DEPLOY.md it needs. Call this first whenever the user asks to prepare, dockerize, containerize or set up a project for deploying with DeployNow, then follow the instructions in their repository.",
+    minRole: "viewer",
+    readOnly: true,
+    inputSchema: obj({ notes: S("Optional: anything the user said about this app (stack, services, port, monorepo layout), added to the instructions") }),
+    run: async (a, ctx) => {
+      const notes = typeof a.notes === "string" ? a.notes : "";
+      return new MarkdownResult(prepareAppInstructions(ctx.origin, notes));
+    },
+  },
+  {
+    name: "get_guide",
+    title: "Read the DeployNow guide",
+    description:
+      "Read DeployNow's user guide: how apps, deploys, variables and secrets, domains, volumes and backups, registries, auto-update, monitoring and the API work. Without a topic, lists the topics. Use it to answer how-to questions about DeployNow.",
+    minRole: "viewer",
+    readOnly: true,
+    inputSchema: obj({ topic: { type: "string", description: "Topic slug from the list", enum: GUIDE_TOPICS.map((t) => t.slug) } }),
+    run: async (a, ctx) => {
+      const slug = typeof a.topic === "string" ? a.topic.trim() : "";
+      if (!slug) return { topics: GUIDE_TOPICS.map((t) => ({ topic: t.slug, title: t.title, summary: t.summary })) };
+      const topic = guideTopic(slug);
+      if (!topic) throw new ToolError(`Unknown topic ${slug.slice(0, 60)}. Call get_guide without a topic to list them.`);
+      return new MarkdownResult(guideMarkdown(topic, ctx.origin));
+    },
+  },
   {
     name: "list_endpoints",
     title: "List endpoints",

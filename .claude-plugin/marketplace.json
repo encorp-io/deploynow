@@ -1,0 +1,20 @@
+{
+  "name": "deploynow",
+  "owner": {
+    "name": "encorp.ai",
+    "url": "https://encorp.ai"
+  },
+  "metadata": {
+    "description": "DeployNow plugins for AI coding agents"
+  },
+  "plugins": [
+    {
+      "name": "deploynow",
+      "source": "./plugins/deploynow",
+      "description": "Prepare any repository for DeployNow (Dockerfile, CI image, compose, .env.example, health check) and deploy it from your AI assistant.",
+      "version": "1.1.0",
+      "homepage": "https://deploynow.encorp.ai",
+      "license": "MIT"
+    }
+  ]
+}

@@ -6,6 +6,7 @@
 - [Five-minute tour](demo.md): a guided first run, also the script for demos and screen recordings
 
 **Using DeployNow**
+- [The guide](guide/README.md): how DeployNow works and what an app needs to be deployable (also in the app under **Guide**, and what AI assistants get)
 - [Endpoints, containers and the account security model](v2.md#phase-1-docker-manager-and-account-security)
 - [Projects, apps, deploys, secrets and domains](v2.md#phase-2-projects-apps-and-deploys)
 - [Agent, backups, tasks and monitoring](v2.md#phase-3-agent-backups-tasks-and-monitoring)

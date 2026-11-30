@@ -6,6 +6,7 @@ import { Bot, Copy, Fingerprint, KeyRound, Plus, Trash2 } from "lucide-react";
 import { useApi } from "@/components/AppShell";
 import { Badge, Button, Card, ErrorText, Field, Input, Select, timeAgo } from "@/components/ui";
 import { useConfirm } from "@/components/feedback";
+import { GuideLink } from "@/components/GuideLink";
 
 interface PasskeyRow {
   id: string;
@@ -261,7 +262,8 @@ export function ConnectedAppsCard() {
         <div>
           <h2 className="font-semibold text-text-primary">AI connections</h2>
           <p className="text-xs text-text-muted">
-            Use DeployNow from Claude, ChatGPT or any app that supports MCP connectors. Add a custom connector with this address, then sign in here and choose what it may do.
+            Use DeployNow from Claude, ChatGPT or any app that supports MCP connectors. Add a custom connector with this address, then sign in here and choose what it may do.{" "}
+            <GuideLink topic="automation">AI assistants and the DeployNow plugin</GuideLink>
           </p>
         </div>
       </div>
