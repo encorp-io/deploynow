@@ -38,6 +38,11 @@ versions fix bugs. Every version upgrades the database by itself.
   written as one variable, switch to the new tag from the banner. New notification event
   *App update available*.
 ### Fixed
+- **Host CPU, memory and disk with Docker from the Ubuntu snap**: the machine's own usage
+  stayed empty on Overview and Monitoring, because the probe mounted /var/lib/docker, which the
+  confined snap refuses. The probe now measures the data folder Docker reports
+  (/var/snap/docker/common/var-lib-docker with the snap), and runs without the mount when even
+  that is refused.
 - **setup.sh** piped into bash (`curl … | sudo bash`) ended silently right after "Pulling":
   `docker compose run` read the rest of the script from stdin. The script is now read in
   full before it runs, and Compose never gets stdin.
