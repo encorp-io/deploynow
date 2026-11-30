@@ -8,8 +8,8 @@ manual step, which the [changelog](../CHANGELOG.md) lists under **Upgrading**.
 
 | Tag | Moves when | Use it for |
 |---|---|---|
-| `1.1.0` | never | Production: you choose when to upgrade |
-| `1.1` | each 1.1.x patch | Production with automatic bug fixes |
+| `1.2.0` | never | Production: you choose when to upgrade |
+| `1.2` | each 1.2.x patch | Production with automatic bug fixes |
 | `latest` | each stable release | Trying DeployNow, small setups |
 | `edge` | each commit on `main` | Testing what's next; may break |
 | `sha-abc1234` | never | One exact build |
@@ -43,9 +43,9 @@ The page reconnects on its own and shows the outcome, with what the new version 
 when it failed. It is also in the audit log, and channels that subscribe to "DeployNow
 updated itself (or rolled back)" get it.
 
-Which image: a pinned tag (`1.1.0`) moves to the newest release, and when DeployNow was
+Which image: a pinned tag (`1.2.0`) moves to the newest release, and when DeployNow was
 started with Docker Compose, `DEPLOYNOW_TAG` in the project's `.env` is moved too, so a
-later `docker compose up -d` keeps the new version. A tag that moves (`latest`, `1.1`,
+later `docker compose up -d` keeps the new version. A tag that moves (`latest`, `1.2`,
 `edge`) is pulled again. If your `docker-compose.yml` names a version itself instead of
 `${DEPLOYNOW_TAG}`, change it there after updating.
 
@@ -53,7 +53,7 @@ later `docker compose up -d` keeps the new version. A tag that moves (`latest`, 
 
 | Channel | Update now and auto-update move to |
 |---|---|
-| Stable | the newest release, pinned (`1.1.0`), even from `latest` or `edge` |
+| Stable | the newest release, pinned (`1.2.0`), even from `latest` or `edge` |
 | Edge | the `edge` image, built from every commit on `main` |
 | Keep the running tag (default) | the newest release for a pinned tag, the same tag again for `latest`, `2.0` or `edge` |
 
@@ -80,7 +80,7 @@ The updater ships with this version, so the upgrade *to* it is done by hand once
 
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/encorp-io/deploynow/main/setup.sh | sudo DEPLOYNOW_TAG=1.1.0 bash
+curl -fsSL https://raw.githubusercontent.com/encorp-io/deploynow/main/setup.sh | sudo DEPLOYNOW_TAG=1.2.0 bash
 ```
 
 ### By hand
@@ -89,13 +89,13 @@ Next to your `docker-compose.yml`. To check the image first (optional, needs
 [cosign](https://docs.sigstore.dev/cosign/system_config/installation/)):
 
 ```bash
-cosign verify ghcr.io/encorp-io/deploynow:1.1.0 \
+cosign verify ghcr.io/encorp-io/deploynow:1.2.0 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity https://github.com/encorp-io/deploynow/.github/workflows/docker-publish.yml@refs/tags/v1.1.0
+  --certificate-identity https://github.com/encorp-io/deploynow/.github/workflows/docker-publish.yml@refs/tags/v1.2.0
 ```
 
 ```bash
-sed -i 's/^DEPLOYNOW_TAG=.*/DEPLOYNOW_TAG=1.1.0/' .env   # or edit it
+sed -i 's/^DEPLOYNOW_TAG=.*/DEPLOYNOW_TAG=1.2.0/' .env   # or edit it
 docker compose pull && docker compose up -d
 ```
 
@@ -107,7 +107,7 @@ On start DeployNow:
 3. starts, and reports healthy at `/api/health` with the new version.
 
 Upgrade agents after the server. Update one with
-`docker pull ghcr.io/encorp-io/deploynow-agent:1.1.0` and recreate its container
+`docker pull ghcr.io/encorp-io/deploynow-agent:1.2.0` and recreate its container
 with the same command and volume.
 
 ## Rolling back
@@ -119,7 +119,7 @@ older version doesn't know the newer columns. To undo an upgrade:
 docker compose stop deployer
 docker run --rm -v deploynow_deployer_data:/data alpine sh -c \
   'ls /data/db-backups && cp /data/db-backups/deployer-<time>.db /data/deployer.db && rm -f /data/deployer.db-wal /data/deployer.db-shm'
-sed -i 's/^DEPLOYNOW_TAG=.*/DEPLOYNOW_TAG=1.0.0/' .env
+sed -i 's/^DEPLOYNOW_TAG=.*/DEPLOYNOW_TAG=1.1.0/' .env
 docker compose up -d
 ```
 
