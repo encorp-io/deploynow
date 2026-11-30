@@ -25,9 +25,11 @@ interface MonState {
   ticking: boolean;
   lastProbe: Map<string, number>;
   restarts: Map<string, { at: number; count: number }[]>;
+  probeWarned: Set<string>;
 }
 const g = globalThis as unknown as { __deploynowMonitor?: MonState };
-const state: MonState = (g.__deploynowMonitor ??= { timer: null, ticking: false, lastProbe: new Map(), restarts: new Map() });
+const state: MonState = (g.__deploynowMonitor ??= { timer: null, ticking: false, lastProbe: new Map(), restarts: new Map(), probeWarned: new Set() });
+state.probeWarned ??= new Set();
 
 // ─── Alerts ────────────────────────────────────────────────────────────────────
 
@@ -60,17 +62,42 @@ async function setAlert(on: boolean, key: string, kind: string, message: string,
 
 // ─── Host metrics ──────────────────────────────────────────────────────────────
 
+// /host is the Docker data folder when it could be mounted. Without it, the probe's own
+// root filesystem sits in that same folder (overlay2), so df / reports the same disk.
 const PROBE_SCRIPT = [
   'echo "cpus=$(nproc)"',
   'echo "load=$(cut -d" " -f1 /proc/loadavg)"',
   "awk '/^MemTotal:/{print \"memtotal=\"$2} /^MemAvailable:/{print \"memavail=\"$2}' /proc/meminfo",
-  "df -Pk /host 2>/dev/null | awk 'NR==2{print \"disktotal=\"$2; print \"diskfree=\"$4}'",
+  "D=/host; [ -d /host ] || D=/; df -Pk $D 2>/dev/null | awk 'NR==2{print \"disktotal=\"$2; print \"diskfree=\"$4}'",
 ].join("; ");
 
-/** Host metrics from a probe container (endpoints without an agent). */
-export async function probeHost(docker: Docker, diskPath = "/var/lib/docker"): Promise<HostMetrics> {
-  const res = await runHelper(docker, { image: RESTIC_IMAGE, entrypoint: ["sh", "-c"], cmd: [PROBE_SCRIPT], binds: [`${diskPath}:/host:ro`], timeoutMs: 60_000 });
-  return parseProbe(res.stdout, diskPath);
+/** Where Docker keeps its data on the host: /var/lib/docker, or /var/snap/docker/common/var-lib-docker with the snap. */
+export async function dockerRootDir(docker: Docker): Promise<string> {
+  const info = (await docker.info().catch(() => null)) as { DockerRootDir?: string } | null;
+  return info?.DockerRootDir || "/var/lib/docker";
+}
+
+/**
+ * Host metrics from a probe container (endpoints without an agent).
+ *
+ * The Docker snap is confined and refuses to mount /var/lib/docker (it doesn't
+ * exist there, and the snap may not create it), so the disk is the data folder
+ * Docker reports, and when even that mount is refused the probe runs without one.
+ */
+export async function probeHost(docker: Docker, diskPath?: string): Promise<HostMetrics> {
+  const path = diskPath ?? (await dockerRootDir(docker));
+  const run = (binds: string[]) => runHelper(docker, { image: RESTIC_IMAGE, entrypoint: ["sh", "-c"], cmd: [PROBE_SCRIPT], binds, timeoutMs: 60_000 });
+  let res;
+  try {
+    res = await run([`${path}:/host:ro`]);
+  } catch (err) {
+    if (!state.probeWarned.has(path)) {
+      state.probeWarned.add(path);
+      console.warn(`[monitor] host probe could not mount ${path} (${err instanceof Error ? err.message : err}); measuring the disk without it`);
+    }
+    res = await run([]);
+  }
+  return parseProbe(res.stdout, path);
 }
 
 export function parseProbe(out: string, diskPath: string): HostMetrics {
