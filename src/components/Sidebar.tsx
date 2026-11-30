@@ -6,6 +6,7 @@ import { clsx } from "clsx";
 import {
   Activity,
   Archive,
+  BookOpen,
   CalendarClock,
   FolderKanban,
   History,
@@ -52,6 +53,10 @@ const groups: { label: string; items: NavItem[] }[] = [
       { href: "/activity", label: "Audit log", icon: History, min: "operator" },
       { href: "/settings", label: "Settings", icon: Settings, min: "admin" },
     ],
+  },
+  {
+    label: "Help",
+    items: [{ href: "/guide", label: "Guide", icon: BookOpen }],
   },
 ];
 

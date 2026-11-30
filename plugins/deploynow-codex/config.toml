@@ -1,0 +1,5 @@
+# Add to ~/.codex/config.toml, then run: codex mcp login deploynow
+[mcp_servers.deploynow]
+url = "https://deploynow.example.com/mcp"
+# Instead of signing in, a DeployNow API token (Account → API tokens) in an environment variable:
+# bearer_token_env_var = "DEPLOYNOW_TOKEN"

@@ -16,8 +16,11 @@ Use `.claude/skills/` inside a repository instead to share it with everyone work
 
 **Other agents** (Cursor, Codex, Copilot, Windsurf…): paste the contents of `SKILL.md` into your rules or instructions file (`AGENTS.md`, `.cursor/rules`, …), or paste the short prompt from the website.
 
-When you change `SKILL.md`, rebuild the zip:
+`SKILL.md` is generated from [`docs/guide/prepare-app.md`](../docs/guide/prepare-app.md), the same page DeployNow shows under **Guide** and gives AI assistants over MCP. Edit that page, then run `npm run guide`: it rebuilds this skill, its zip and Markdown copy in `site/downloads/`, and the plugins in [`plugins/`](../plugins).
 
-```bash
-cd skills && rm -f ../site/downloads/deploynow-ready.zip && zip -r ../site/downloads/deploynow-ready.zip deploynow-ready
-```
+## Plugins
+
+- **Claude Code:** [`plugins/deploynow`](../plugins/deploynow) (skill, `/deploynow:prepare`, `/deploynow:deploy`, MCP connection through `DEPLOYNOW_URL`). Install with `/plugin marketplace add encorp-io/deploynow` and `/plugin install deploynow@deploynow`.
+- **OpenAI Codex:** [`plugins/deploynow-codex`](../plugins/deploynow-codex) (skill, `AGENTS.md`, `config.toml`).
+
+Each DeployNow also offers both under **Guide → Prepare an app with AI**, with its own address filled in.

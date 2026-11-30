@@ -7,7 +7,8 @@
  */
 import { audit, clientIp } from "../audit";
 import type { CurrentUser } from "../apiAuth";
-import { auditArgs, ToolError, toolsFor, type ToolContext } from "./tools";
+import { auditArgs, MarkdownResult, ToolError, toolsFor, type ToolContext } from "./tools";
+import { GUIDE_RESOURCE_PREFIX, GUIDE_TOPICS, guideMarkdown, guideTopic, prepareAppInstructions } from "../guide";
 
 export const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 export const LATEST_PROTOCOL = PROTOCOL_VERSIONS[0];
@@ -16,7 +17,10 @@ const VERSION = "2.0";
 const INSTRUCTIONS = `DeployNow manages Docker hosts ("endpoints"), apps grouped in projects and environments, deployments, backups and scheduled tasks.
 Start with list_endpoints or list_projects to find ids. Deploys and backups run in the background: they return an id to follow with get_deployment or get_backup_run.
 Confirm with the user before stopping or killing containers, rolling back, or changing environment variables. Secret values are never shown, even to admins.
-You act as the person who connected you, limited to the access they granted; a 403 means that person or this connection may not do it.`;
+You act as the person who connected you, limited to the access they granted; a 403 means that person or this connection may not do it.
+When the user asks to prepare, dockerize or set up a project for DeployNow, call prepare_app_for_deploynow first and follow its instructions in their repository. For how-to questions about DeployNow, use get_guide.`;
+
+export const PREPARE_PROMPT = "prepare_app_for_deploynow";
 
 interface RpcRequest {
   jsonrpc?: string;
@@ -47,7 +51,7 @@ async function handleOne(msg: RpcRequest, user: CurrentUser, ctx: ToolContext): 
     case "initialize":
       return ok(msg.id, {
         protocolVersion: negotiateVersion(params.protocolVersion),
-        capabilities: { tools: { listChanged: false } },
+        capabilities: { tools: { listChanged: false }, prompts: { listChanged: false }, resources: { listChanged: false } },
         serverInfo: { name: "deploynow", title: "DeployNow", version: VERSION },
         instructions: INSTRUCTIONS,
       });
@@ -66,9 +70,45 @@ async function handleOne(msg: RpcRequest, user: CurrentUser, ctx: ToolContext): 
     case "tools/call":
       return ok(msg.id, await callTool(String(params.name ?? ""), (params.arguments as Record<string, unknown>) ?? {}, user, ctx));
     case "resources/list":
-      return ok(msg.id, { resources: [] });
+      return ok(msg.id, {
+        resources: GUIDE_TOPICS.map((t) => ({ uri: GUIDE_RESOURCE_PREFIX + t.slug, name: t.slug, title: t.title, description: t.summary, mimeType: "text/markdown" })),
+      });
+    case "resources/templates/list":
+      return ok(msg.id, { resourceTemplates: [] });
+    case "resources/read": {
+      const uri = typeof params.uri === "string" ? params.uri : "";
+      const topic = uri.startsWith(GUIDE_RESOURCE_PREFIX) ? guideTopic(uri.slice(GUIDE_RESOURCE_PREFIX.length)) : undefined;
+      if (!topic) return fail(msg.id, -32002, "Resource not found");
+      return ok(msg.id, { contents: [{ uri, mimeType: "text/markdown", text: guideMarkdown(topic, ctx.origin) }] });
+    }
     case "prompts/list":
-      return ok(msg.id, { prompts: [] });
+      return ok(msg.id, {
+        prompts: [
+          {
+            name: PREPARE_PROMPT,
+            title: "Prepare this app for DeployNow",
+            description: "Make the repository you are working in deployable with DeployNow: Dockerfile, health check, CI image build, compose file, .env.example and DEPLOY.md.",
+            arguments: [{ name: "notes", description: "Anything special about this app (stack, services, port, monorepo layout)", required: false }],
+          },
+        ],
+      });
+    case "prompts/get": {
+      if (params.name !== PREPARE_PROMPT) return fail(msg.id, -32602, `Unknown prompt: ${String(params.name ?? "").slice(0, 80)}`);
+      const args = params.arguments && typeof params.arguments === "object" ? (params.arguments as Record<string, unknown>) : {};
+      const notes = typeof args.notes === "string" ? args.notes : "";
+      return ok(msg.id, {
+        description: "Prepare this app for DeployNow",
+        messages: [
+          {
+            role: "user",
+            content: {
+              type: "text",
+              text: `Prepare the repository we are working in for deployment with DeployNow (${ctx.origin}). Follow these instructions step by step, then give me the short report from the last step.\n\n${prepareAppInstructions(ctx.origin, notes)}`,
+            },
+          },
+        ],
+      });
+    }
     default:
       return fail(msg.id, -32601, `Method not found: ${msg.method}`);
   }
@@ -86,6 +126,7 @@ async function callTool(name: string, args: Record<string, unknown>, user: Curre
   try {
     const data = await tool.run(args, ctx);
     await audit({ ...base, message: `${user.email} ran ${name} via ${via}`, details: auditArgs(name, args) });
+    if (data instanceof MarkdownResult) return { content: [{ type: "text", text: data.text }] };
     const text = JSON.stringify(data, null, 1) ?? "null";
     return {
       content: [{ type: "text", text: text.length > 200_000 ? text.slice(0, 200_000) + "\n…(truncated)" : text }],

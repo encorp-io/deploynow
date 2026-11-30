@@ -12,7 +12,9 @@
     "test:watch": "vitest",
     "db:migrate": "node prisma/migrate.cjs",
     "db:migration": "prisma migrate dev --create-only",
-    "db:seed": "prisma db seed"
+    "db:seed": "prisma db seed",
+    "guide": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/build-guide.mts",
+    "guide:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/build-guide.mts --check"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",

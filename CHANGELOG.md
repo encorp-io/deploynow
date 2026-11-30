@@ -9,6 +9,21 @@ versions fix bugs. Every version upgrades the database by itself.
 ## [Unreleased]
 
 ### Added
+- **Guide inside DeployNow**: a new **Guide** page explains how DeployNow works (endpoints,
+  projects, the four kinds of app, deploys and rollbacks, variables and secrets, domains,
+  volumes and backups, registries and updates, monitoring, AI and the API) and exactly what an
+  app needs to be deployable. The app form, the Environment and Domains tabs and AI
+  connections link to the matching page.
+- **"Prepare this app for deploy in DeployNow" from any AI assistant**: the MCP server now has
+  a `prepare_app_for_deploynow` prompt and tool, a `get_guide` tool and the guide as
+  `deploynow://guide/…` resources, so a connected Claude, ChatGPT or Codex gets the full
+  requirements with this server's address and prepares the repository.
+- **DeployNow plugin for Claude Code and OpenAI Codex**, downloadable from the Guide page with
+  this server's connector filled in: the `deploynow-ready` skill, `/deploynow:prepare` and
+  `/deploynow:deploy`, and the MCP connection (Codex: skill, `AGENTS.md` and `config.toml`).
+  The repository is also a Claude Code marketplace (`/plugin marketplace add encorp-io/deploynow`).
+  The guide pages, MCP instructions, skill and plugins are all built from `docs/guide/*.md`
+  (`npm run guide`), and a test fails when they drift apart.
 - **Containers that ran before DeployNow show up in Projects**: a "Not managed by DeployNow"
   folder lists them per endpoint. Containers started with `docker compose` are grouped into
   their stacks, the way Portainer shows stacks it didn't create; the rest are under
