@@ -1,6 +1,6 @@
 # DeployNow for OpenAI Codex and ChatGPT
 
-Version 1.1.0. Teaches Codex to prepare any repository for [DeployNow](https://deploynow.encorp.ai) and, with the MCP connection, to deploy it.
+Version 1.2.0. Teaches Codex to prepare any repository for [DeployNow](https://deploynow.encorp.ai) and, with the MCP connection, to deploy it.
 
 ## 1. Skill
 

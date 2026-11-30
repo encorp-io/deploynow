@@ -8,6 +8,13 @@ versions fix bugs. Every version upgrades the database by itself.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-11-30
+
+Containers DeployNow didn't start now show up in Projects and compose stacks can be adopted
+as apps, the installer runs on every common system (snap Docker, macOS, Windows), every app
+shows when an update is available, and a built-in Guide plus an MCP prompt let any AI
+assistant prepare a repository for DeployNow.
+
 ### Added
 - **Guide inside DeployNow**: a new **Guide** page explains how DeployNow works (endpoints,
   projects, the four kinds of app, deploys and rollbacks, variables and secrets, domains,
@@ -69,10 +76,13 @@ versions fix bugs. Every version upgrades the database by itself.
 - Compose apps never showed that an update was available.
 - Image updates: containers from registries other than GHCR were looked up on Docker Hub,
   and private images were checked without the registry login.
-### Fixed
 - **Settings → Updates on edge or latest** no longer offers "Pull and update" when the
   registry still has the build that runs. It says you run the newest build instead of
   failing with "… is the image DeployNow already runs."
+
+### Upgrading
+- No manual steps. Update from Settings → Updates, or set `DEPLOYNOW_TAG=1.2.0` and run
+  `docker compose pull && docker compose up -d`. The database upgrades itself on start.
 
 ## [1.1.0] - 2026-11-28
 
@@ -276,6 +286,7 @@ Dokploy. It is the successor of Encorp Deployer, rebuilt as a standalone product
 - From Encorp Deployer 1.x: see [docs/upgrading.md](docs/upgrading.md#from-encorp-deployer-1x).
 - Image tags changed: `latest` is now the newest stable release and `edge` follows `main`.
 
-[Unreleased]: https://github.com/encorp-io/deploynow/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/encorp-io/deploynow/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/encorp-io/deploynow/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/encorp-io/deploynow/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/encorp-io/deploynow/releases/tag/v1.0.0
