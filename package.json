@@ -17,7 +17,7 @@
     "guide:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/build-guide.mts --check"
   },
   "dependencies": {
-    "@prisma/client": "^5.22.0",
+    "@prisma/client": "^7.10.1",
     "@simplewebauthn/browser": "^14.0.0",
     "@simplewebauthn/server": "^14.1.0",
     "@tailwindcss/postcss": "^4.3.5",
