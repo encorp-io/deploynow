@@ -88,23 +88,42 @@ export interface CosignResult {
 
 export type CosignRunner = (docker: Docker, args: string[], auth?: AuthConfig) => Promise<CosignResult>;
 
-/** Run cosign in a throwaway container (network on, nothing mounted). */
-export const runCosign: CosignRunner = async (docker, args, auth) => {
-  try {
-    await docker.getImage(COSIGN_IMAGE).inspect();
-  } catch {
-    await pullImage(docker, COSIGN_IMAGE);
-  }
-  const authArgs = auth?.username && auth?.password ? ["--registry-username", auth.username, "--registry-password", auth.password] : [];
+/**
+ * How to run the cosign container, tightest first. Some hosts refuse to exec anything
+ * under no-new-privileges ("exec /ko-app/cosign: operation not permitted"): Docker from
+ * snap, or another AppArmor or SELinux setup that can't switch profiles under it. The
+ * container is pinned by digest, has nothing mounted and no socket, so dropping a
+ * hardening option there costs little, and the signature is still checked.
+ */
+export const COSIGN_HARDENING: Array<{ SecurityOpt?: string[]; CapDrop?: string[] }> = [
+  { CapDrop: ["ALL"], SecurityOpt: ["no-new-privileges"] },
+  { CapDrop: ["ALL"] },
+  {},
+];
+
+/** The container never got to run cosign: the host refused to exec it. */
+export function cosignExecDenied(output: string): boolean {
+  return /exec \/\S*: (operation not permitted|permission denied)/i.test(output);
+}
+
+/** Run cosign once in a throwaway container with the given hardening. */
+async function runCosignOnce(docker: Docker, cmd: string[], hardening: (typeof COSIGN_HARDENING)[number]): Promise<CosignResult> {
   const c = await docker.createContainer({
     Image: COSIGN_IMAGE,
-    Cmd: [...args, ...authArgs],
+    Cmd: cmd,
     // A helper (containerProtection.ts): its command can hold a registry password
     Labels: { "deploynow.helper": "verify" },
-    HostConfig: { AutoRemove: false, ReadonlyRootfs: false, CapDrop: ["ALL"], SecurityOpt: ["no-new-privileges"] },
+    HostConfig: { AutoRemove: false, ReadonlyRootfs: false, ...hardening },
   } as Docker.ContainerCreateOptions);
   try {
-    await c.start();
+    try {
+      await c.start();
+    } catch (err) {
+      // runc reports an exec it can't do when the container starts, on some versions
+      const msg = (err as Error).message || String(err);
+      if (cosignExecDenied(msg)) return { code: 126, output: msg };
+      throw err;
+    }
     const waited = await Promise.race([
       c.wait() as Promise<{ StatusCode: number }>,
       new Promise<null>((r) => setTimeout(() => r(null), COSIGN_TIMEOUT_MS).unref?.()),
@@ -116,6 +135,22 @@ export const runCosign: CosignRunner = async (docker, args, auth) => {
   } finally {
     await c.remove({ force: true }).catch(() => {});
   }
+}
+
+/** Run cosign in a throwaway container (network on, nothing mounted). */
+export const runCosign: CosignRunner = async (docker, args, auth) => {
+  try {
+    await docker.getImage(COSIGN_IMAGE).inspect();
+  } catch {
+    await pullImage(docker, COSIGN_IMAGE);
+  }
+  const authArgs = auth?.username && auth?.password ? ["--registry-username", auth.username, "--registry-password", auth.password] : [];
+  let res: CosignResult = { code: -1, output: "" };
+  for (const hardening of COSIGN_HARDENING) {
+    res = await runCosignOnce(docker, [...args, ...authArgs], hardening);
+    if (!(res.code !== 0 && cosignExecDenied(res.output))) return res;
+  }
+  return res;
 };
 
 export interface Verified {
@@ -172,6 +207,10 @@ export async function verifyTarget(
     res = await (opts.cosign ?? runCosign)(docker, args, opts.auth);
   } catch (err) {
     throw new VerifyError(`Couldn't run cosign to check the signature: ${(err as Error).message}`);
+  }
+  if (res.code !== 0 && cosignExecDenied(res.output)) {
+    // Not a verdict on the image: cosign never ran
+    throw new VerifyError(`Couldn't run cosign on this host to check ${next.ref}, so DeployNow isn't switching. ${res.output.slice(0, 300)}`.trim());
   }
   if (res.code !== 0) {
     const why = res.output.split("\n").filter(Boolean).slice(-3).join(" ").slice(0, 600);

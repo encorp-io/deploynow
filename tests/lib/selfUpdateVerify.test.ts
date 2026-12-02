@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type Docker from "dockerode";
-import { OFFICIAL_REPO, SIGNER_WORKFLOW, repoDigestOf, releaseDigest, signerFor, verifyTarget, type CosignRunner } from "@/lib/selfUpdate/verify";
+import { OFFICIAL_REPO, SIGNER_WORKFLOW, cosignExecDenied, repoDigestOf, releaseDigest, runCosign, signerFor, verifyTarget, type CosignRunner } from "@/lib/selfUpdate/verify";
 import { nextImageRef } from "@/lib/selfUpdate/shared";
 
 const DIGEST = `${OFFICIAL_REPO}@sha256:${"a".repeat(64)}`;
@@ -86,6 +86,13 @@ describe("verifyTarget", () => {
     await expect(verifyTarget(docker, OFFICIAL_REPO, next, pulled, { cosign, fetchImpl: fetchWith(404) })).rejects.toThrow(/Couldn't run cosign/);
   });
 
+  it("says cosign couldn't run when the host refused to exec it, not that the image is unsigned", async () => {
+    const cosign = vi.fn<CosignRunner>(async () => ({ code: 255, output: "exec /ko-app/cosign: operation not permitted" }));
+    const err = await verifyTarget(docker, OFFICIAL_REPO, next, pulled, { cosign, fetchImpl: fetchWith(404) }).then(() => new Error("resolved"), (e: Error) => e);
+    expect(err.message).toMatch(/Couldn't run cosign on this host/);
+    expect(err.message).not.toMatch(/no valid signature/);
+  });
+
   it("refuses an image without a registry digest", async () => {
     await expect(verifyTarget(docker, OFFICIAL_REPO, next, { Id: "sha256:img", RepoDigests: [] }, { cosign: okCosign() })).rejects.toThrow(/registry digest/);
   });
@@ -107,5 +114,57 @@ describe("verifyTarget", () => {
     const mine = nextImageRef("ghcr.io/me/deploynow:2.0.0", "2.1.0")!;
     expect(await verifyTarget(docker, "ghcr.io/me/deploynow", mine, pulled, { cosign })).toMatchObject({ signature: "skipped", note: expect.stringMatching(/official/) });
     expect(cosign).not.toHaveBeenCalled();
+  });
+});
+
+describe("running cosign", () => {
+  /** A Docker that refuses to exec under the hardening options listed in `deny`. */
+  function fakeDocker(deny: (h: { SecurityOpt?: string[]; CapDrop?: string[] }) => boolean) {
+    const created: Array<{ SecurityOpt?: string[]; CapDrop?: string[] }> = [];
+    const d = {
+      getImage: () => ({ inspect: async () => ({}) }),
+      createContainer: async (opts: { HostConfig: { SecurityOpt?: string[]; CapDrop?: string[] } }) => {
+        created.push({ SecurityOpt: opts.HostConfig.SecurityOpt, CapDrop: opts.HostConfig.CapDrop });
+        const denied = deny(opts.HostConfig);
+        return {
+          start: async () => {},
+          wait: async () => ({ StatusCode: denied ? 255 : 0 }),
+          logs: async () => Buffer.from(denied ? "exec /ko-app/cosign: operation not permitted" : "Verification for x -- The cosign claims were validated"),
+          remove: async () => {},
+        };
+      },
+    };
+    return { docker: d as unknown as Docker, created };
+  }
+
+  it("uses all the hardening where the host allows it", async () => {
+    const { docker: d, created } = fakeDocker(() => false);
+    expect(await runCosign(d, ["verify", DIGEST])).toMatchObject({ code: 0 });
+    expect(created).toEqual([{ CapDrop: ["ALL"], SecurityOpt: ["no-new-privileges"] }]);
+  });
+
+  it("runs again without no-new-privileges where the host can't exec under it (snap Docker)", async () => {
+    const { docker: d, created } = fakeDocker((h) => !!h.SecurityOpt?.length);
+    expect(await runCosign(d, ["verify", DIGEST])).toMatchObject({ code: 0 });
+    expect(created).toHaveLength(2);
+    expect(created[1]).toEqual({ CapDrop: ["ALL"], SecurityOpt: undefined });
+  });
+
+  it("doesn't retry a real verdict", async () => {
+    const created: unknown[] = [];
+    const d = {
+      getImage: () => ({ inspect: async () => ({}) }),
+      createContainer: async () => {
+        created.push(1);
+        return { start: async () => {}, wait: async () => ({ StatusCode: 1 }), logs: async () => Buffer.from("Error: no matching signatures"), remove: async () => {} };
+      },
+    } as unknown as Docker;
+    expect(await runCosign(d, ["verify", DIGEST])).toMatchObject({ code: 1 });
+    expect(created).toHaveLength(1);
+  });
+
+  it("tells an exec refusal from cosign's own errors", () => {
+    expect(cosignExecDenied("exec /ko-app/cosign: operation not permitted")).toBe(true);
+    expect(cosignExecDenied("Error: no matching signatures: none of the expected identities matched")).toBe(false);
   });
 });

@@ -74,6 +74,12 @@ a registry mirror. Images built elsewhere (a fork, your own registry) aren't che
 unless `DEPLOYNOW_IMAGE_SIGNER` gives the certificate identity to expect, as a regular
 expression such as `^https://github.com/you/deploynow/`.
 
+cosign runs with all capabilities dropped and `no-new-privileges`. Hosts that can't
+start a program under `no-new-privileges` (Docker from snap, some AppArmor or SELinux
+setups, which show `exec /ko-app/cosign: operation not permitted`) get it again without
+that option, and then without the dropped capabilities; the signature is checked the
+same way.
+
 The updater ships with 1.0.0, so only the upgrade *to* 1.0.0 from an older build is done
 by hand once; from 1.0.0 on, use Settings → Updates.
 
