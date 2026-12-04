@@ -8,6 +8,14 @@ versions fix bugs. Every version upgrades the database by itself.
 
 ## [Unreleased]
 
+### Fixed
+
+- Updating DeployNow from Settings no longer fails with "has no valid signature … exec
+  /ko-app/cosign: operation not permitted" on hosts that can't run programs under
+  `no-new-privileges` (such as Docker from snap). The signature check runs cosign again
+  with less hardening there, and says when cosign couldn't run instead of calling the
+  image unsigned.
+
 ## [1.2.0] - 2026-11-30
 
 Containers DeployNow didn't start now show up in Projects and compose stacks can be adopted
