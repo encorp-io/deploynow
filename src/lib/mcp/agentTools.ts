@@ -29,6 +29,9 @@ import * as deployRoute from "@/app/api/apps/[id]/deploy/route";
 import * as domainsRoute from "@/app/api/apps/[id]/domains/route";
 import * as policiesRoute from "@/app/api/backups/policies/route";
 import * as policyRoute from "@/app/api/backups/policies/[id]/route";
+import * as runsRoute from "@/app/api/backups/runs/route";
+import * as runRoute from "@/app/api/backups/runs/[id]/route";
+import { serializeRun } from "../backup/service";
 import { appId, call, caller, N, num, obj, S, str, ToolError, type Handler, type JsonSchema, type Tool, type ToolContext } from "./helpers";
 import { ConfigError, slugify, SLUG_RE, validateAppInput, validateHost, type AppInput } from "../apps/config";
 import { validateRepoUrl } from "../deploy/git";
@@ -1007,6 +1010,46 @@ export const AGENT_TOOLS: Tool[] = [
       const list = (await call(policiesRoute.GET as Handler, ctx, "/backups/policies", { query: { endpointId: str(a, "endpointId", false) } })) as { endpointId: string | null; sources: unknown }[];
       const apps = await scopedApps(ctx);
       return apps ? list.filter((p) => policyWithin({ endpointId: p.endpointId, sources: JSON.stringify(p.sources) }, apps)) : list;
+    },
+  },
+  {
+    name: "list_backup_runs",
+    title: "List backup runs",
+    description: "Recent backup, prune, check, drill and restore runs, newest first.",
+    minRole: "operator",
+    readOnly: true,
+    inputSchema: obj({ policyId: S("Only this policy's runs (optional)"), status: S("queued, running, success or failed (optional)"), limit: N("How many (default 20)", 1, 100) }),
+    run: async (a, ctx) => {
+      const policyId = str(a, "policyId", false);
+      const status = str(a, "status", false);
+      const limit = num(a, "limit", 1, 100, 20);
+      const apps = await scopedApps(ctx);
+      if (!apps) return call(runsRoute.GET as Handler, ctx, "/backups/runs", { query: { policyId, status, limit } });
+      // A project-limited connection sees only the runs of its projects' policies
+      const allowed = policyId
+        ? [(await policyForCaller(ctx, policyId)).id]
+        : (await prisma.backupPolicy.findMany({ select: { id: true, endpointId: true, sources: true } })).filter((p) => policyWithin(p, apps)).map((p) => p.id);
+      const runs = await prisma.backupRun.findMany({ where: { policyId: { in: allowed }, ...(status ? { status } : {}) }, orderBy: { createdAt: "desc" }, take: limit });
+      return runs.map((r) => serializeRun(r));
+    },
+  },
+  {
+    name: "get_backup_run",
+    title: "Get a backup run",
+    description: "One backup run with its log.",
+    minRole: "operator",
+    readOnly: true,
+    inputSchema: obj({ runId: S("Run id, from list_backup_runs or run_backup") }, ["runId"]),
+    run: async (a, ctx) => {
+      const id = str(a, "runId");
+      if (await scopedApps(ctx)) {
+        const run = /^c[a-z0-9]{20,30}$/.test(id) ? await prisma.backupRun.findUnique({ where: { id }, select: { policyId: true } }) : null;
+        if (!run?.policyId) throw new ToolError("Backup run not found");
+        await policyForCaller(ctx, run.policyId).catch(() => {
+          throw new ToolError("Backup run not found");
+        });
+      }
+      return call(runRoute.GET as Handler, ctx, `/backups/runs/${id}`, { params: { id } });
     },
   },
   {

@@ -74,6 +74,8 @@ describe("reading a compose file", () => {
       { key: "REDIS_URL", secretGuess: false, hasDefault: true },
       { key: "MODE", secretGuess: false, hasDefault: false },
     ]);
+    // An example value is a hint, never a default DeployNow applies
+    expect(expectedEnvFrom("LOG_LEVEL=info\n", null)).toEqual([{ key: "LOG_LEVEL", secretGuess: false, hasDefault: false, exampleValue: true }]);
   });
 
   it("lists every policy violation, not only the first", () => {

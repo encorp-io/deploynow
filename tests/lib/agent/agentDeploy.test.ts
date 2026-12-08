@@ -57,6 +57,7 @@ import * as mcpRoute from "@/app/api/mcp/route";
 import * as requestRoute from "@/app/api/agent/requests/[id]/route";
 import * as agentPage from "@/app/api/projects/[id]/agent/route";
 import { decryptSecret } from "@/lib/secretsCrypto";
+import { remoteBranchHead } from "@/lib/apps/autoUpdate";
 
 const ISS = "https://localhost:9444";
 const RES = `${ISS}/mcp`;
@@ -315,6 +316,51 @@ describe("setting up a service over MCP", () => {
     expect(own.error).toBe(false);
     const ownEnv = (own.data.environments as { id: string }[])[0].id;
     expect((await tool(token, "create_app", { environmentId: ownEnv, name: "Fresh", source: { type: "image", image: "nginx" } })).error).toBe(false);
+  });
+
+  it("checks the source again when the branch moves", async () => {
+    const token = await connect(admin, "admin");
+    const p = await tool(token, "create_project", { name: "Moving", defaultEndpointId: endpointId });
+    const env = (p.data.environments as { id: string }[])[0].id;
+    h.repo = { "docker-compose.yml": "services:\n  web:\n    image: nginx\n    expose: ['80']\n", ".env.example": "LOG_LEVEL=info\n" };
+    const app = await tool(token, "create_app", { environmentId: env, name: "Mover", source: { type: "compose", repo: "acme/mover", branch: "main" } });
+    const first = await tool(token, "get_app_readiness", { appId: app.data.appId });
+    expect(first.data.ready).toBe(true);
+    // The example value of a plain variable is a warning, not a blocker
+    expect(JSON.stringify(first.data.warnings)).toContain("LOG_LEVEL");
+
+    // A new commit needs a secret: readiness sees it
+    h.repo = { "docker-compose.yml": "services:\n  web:\n    image: nginx\n    environment:\n      K: ${NEW_API_KEY}\n" };
+    vi.mocked(remoteBranchHead).mockResolvedValue("d".repeat(40));
+    try {
+      const after = await tool(token, "get_app_readiness", { appId: app.data.appId });
+      expect(after.data.ready).toBe(false);
+      expect((after.data.missing as { key?: string }[]).map((m) => m.key)).toContain("NEW_API_KEY");
+    } finally {
+      vi.mocked(remoteBranchHead).mockResolvedValue("b".repeat(40));
+    }
+  });
+
+  it("shows a project-limited connection only its projects' backup runs", async () => {
+    const dest = await prisma.backupDestination.create({ data: { name: "r2", endpointUrl: "https://x.r2.cloudflarestorage.com", bucket: "b", accessKeyId: "a", secretKey: "enc" } });
+    const repo = await prisma.backupRepo.create({ data: { destinationId: dest.id, scope: endpointId, password: "enc" } });
+    const adminToken = await connect(admin, "admin");
+    const mk = async (name: string) => {
+      const pr = await tool(adminToken, "create_project", { name, defaultEndpointId: endpointId });
+      const env = (pr.data.environments as { id: string }[])[0].id;
+      const a = await tool(adminToken, "create_app", { environmentId: env, name: `${name} app`, source: { type: "image", image: "nginx" } });
+      const policy = await prisma.backupPolicy.create({ data: { name, endpointId, destinationId: dest.id, sources: JSON.stringify([{ type: "app", applicationId: a.data.appId }]) } });
+      const run = await prisma.backupRun.create({ data: { policyId: policy.id, repoId: repo.id, kind: "backup", log: `log of ${name}` } });
+      return { projectId: pr.data.projectId as string, run: run.id };
+    };
+    const mine = await mk("Runs Mine");
+    const theirs = await mk("Runs Theirs");
+    const token = await connect(operator, "operator", [mine.projectId]);
+    const list = await tool(token, "list_backup_runs");
+    expect((list.data as unknown as { id: string }[]).map((r) => r.id)).toEqual([mine.run]);
+    expect((await tool(token, "get_backup_run", { runId: mine.run })).error).toBe(false);
+    expect((await tool(token, "get_backup_run", { runId: theirs.run })).error).toBe(true);
+    expect(JSON.stringify(await tool(token, "list_backup_runs", { limit: 100 }))).not.toContain("log of Runs Theirs");
   });
 
   it("limits new apps per connection per day", async () => {

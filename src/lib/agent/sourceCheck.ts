@@ -31,8 +31,13 @@ export interface ExpectedEnv {
   key: string;
   /** The name looks like it holds a credential: ask a person for it (request_env_secrets) */
   secretGuess: boolean;
-  /** .env.example gives a value, or the compose file a ${KEY:-default} */
+  /** The compose file gives a ${KEY:-default}: the app runs without it */
   hasDefault: boolean;
+  /**
+   * .env.example suggests a value for a plain variable. DeployNow never applies
+   * it, so an unset one is a warning (it may be optional), not a blocker.
+   */
+  exampleValue?: boolean;
 }
 
 export interface DatabaseService {
@@ -50,6 +55,15 @@ export interface SourceInfo {
   images: string[];
   databases: DatabaseService[];
   checkedAt: string;
+  /** The source fields checked (sourceKey) and, for Git, the commit: a stored check is reused only while both match */
+  sourceKey?: string;
+  revision?: string;
+}
+
+/** What identifies a source: when any of it changes, a stored check is stale. */
+export function sourceKey(input: Omit<SourceInput, "pull">): string {
+  const { sourceType, image, gitRepo, gitBranch, composePath, dockerfilePath, buildContext, composeInline } = input;
+  return JSON.stringify([sourceType, image ?? "", gitRepo ?? "", gitBranch || "main", composePath ?? "", dockerfilePath ?? "", buildContext ?? "", composeInline ?? ""]);
 }
 
 export interface SourceCheckResult {
@@ -193,23 +207,26 @@ const ENV_EXAMPLES = [".env.example", ".env.sample", ".env.template", "example.e
 
 /**
  * The variables an app expects: .env.example first, then ${VAR} in the compose file.
- * A value in .env.example counts as a default only for plain variables: for a
- * secret it is a placeholder (change-me), and the app needs the real one.
- * ${VAR} without a default in the compose file is always needed.
+ * Values in .env.example are never defaults: DeployNow doesn't apply them. For a
+ * plain variable it is noted as exampleValue (maybe optional); for a secret it is
+ * a placeholder (change-me). Only ${VAR:-default} in the compose file is a default.
  */
 export function expectedEnvFrom(example: string | null, composeText: string | null): ExpectedEnv[] {
   const out = new Map<string, ExpectedEnv>();
   if (example) {
     for (const e of parseDotenv(example).entries) {
       const secretGuess = looksSecret(e.key);
-      out.set(e.key, { key: e.key, secretGuess, hasDefault: !secretGuess && e.value !== "" });
+      out.set(e.key, { key: e.key, secretGuess, hasDefault: false, ...(!secretGuess && e.value !== "" ? { exampleValue: true } : {}) });
     }
   }
   if (composeText) {
     for (const v of composeVariables(composeText)) {
       const known = out.get(v.key);
       if (!known) out.set(v.key, { key: v.key, secretGuess: looksSecret(v.key), hasDefault: v.hasDefault });
-      else if (!v.hasDefault) known.hasDefault = false;
+      else if (v.hasDefault) {
+        known.hasDefault = true;
+        delete known.exampleValue;
+      } else delete known.exampleValue;
     }
   }
   return [...out.values()].slice(0, 300);
@@ -240,7 +257,7 @@ export async function checkSource(input: SourceInput, deps: CheckDeps = defaultD
   const errors: string[] = [];
   const warnings: string[] = [];
   const violations: SourceCheckResult["violations"] = [];
-  const info: SourceInfo = { services: [], exposedPorts: {}, expectedEnv: [], images: [], databases: [], checkedAt: new Date().toISOString() };
+  const info: SourceInfo = { services: [], exposedPorts: {}, expectedEnv: [], images: [], databases: [], checkedAt: new Date().toISOString(), sourceKey: sourceKey(input) };
 
   const checkCompose = (text: string, root: string | null, composeDir: string | null) => {
     let doc: unknown;
@@ -290,7 +307,7 @@ export async function checkSource(input: SourceInput, deps: CheckDeps = defaultD
     const branch = input.gitBranch || "main";
     let reachable = false;
     try {
-      await deps.branchHead(repo, branch);
+      info.revision = await deps.branchHead(repo, branch);
       reachable = true;
     } catch (err) {
       errors.push(`${(err as Error).message}. Check the URL and branch, and that the GitHub token in Settings can read the repository.`);

@@ -9,7 +9,7 @@ import type { Application, Domain, Endpoint, Environment } from "@prisma/client"
 import { prisma } from "../prisma";
 import { readStoredEnv } from "../apps/env";
 import { appPullContext } from "../registryAuth";
-import { checkSource, defaultDeps, parseSourceInfo, type CheckDeps, type SourceInfo } from "./sourceCheck";
+import { checkSource, defaultDeps, parseSourceInfo, sourceKey, type CheckDeps, type SourceInfo } from "./sourceCheck";
 import { defaultDomainDeps, domainState, type DomainDeps } from "./domainCheck";
 import { parseJson, type SecretKey } from "./requests";
 import type { SourceType } from "../apps/config";
@@ -24,25 +24,30 @@ export interface Readiness {
 
 type ReadyApp = Application & { endpoint: Endpoint; environment: Environment; domains: Domain[] };
 
-/** The app's stored source check, or a fresh one (stored) when it was never checked. */
+/**
+ * The app's source check: the stored one while the source fields and (for Git)
+ * the branch's commit are the same, otherwise a fresh one, stored when it passes.
+ * If the branch can't be read right now, the stored check is used.
+ */
 export async function sourceInfoFor(app: ReadyApp, deps: CheckDeps = defaultDeps): Promise<{ info: SourceInfo; errors: string[]; violations: { rule: string; message: string }[] }> {
+  const input = {
+    sourceType: app.sourceType as SourceType,
+    slug: app.slug,
+    image: app.image,
+    gitRepo: app.gitRepo,
+    gitBranch: app.gitBranch,
+    composePath: app.composePath,
+    dockerfilePath: app.dockerfilePath,
+    buildContext: app.buildContext,
+    composeInline: app.composeInline,
+  };
   const stored = parseSourceInfo(app.sourceCheck);
-  if (stored) return { info: stored, errors: [], violations: [] };
-  const res = await checkSource(
-    {
-      sourceType: app.sourceType as SourceType,
-      slug: app.slug,
-      image: app.image,
-      gitRepo: app.gitRepo,
-      gitBranch: app.gitBranch,
-      composePath: app.composePath,
-      dockerfilePath: app.dockerfilePath,
-      buildContext: app.buildContext,
-      composeInline: app.composeInline,
-      pull: appPullContext(app),
-    },
-    deps,
-  );
+  if (stored && stored.sourceKey === sourceKey(input)) {
+    const git = app.sourceType === "git-compose" || app.sourceType === "git-dockerfile";
+    const head = git ? await deps.branchHead(app.gitRepo, app.gitBranch || "main").catch(() => null) : null;
+    if (!git || !head || head === stored.revision) return { info: stored, errors: [], violations: [] };
+  }
+  const res = await checkSource({ ...input, pull: appPullContext(app) }, deps);
   if (res.ok) await prisma.application.update({ where: { id: app.id }, data: { sourceCheck: JSON.stringify(res.info) } });
   return { info: res.info, errors: res.errors, violations: res.violations };
 }
@@ -64,6 +69,10 @@ export async function appReadiness(app: ReadyApp, deps: { source?: CheckDeps; do
   for (const e of info.expectedEnv) {
     if (e.hasDefault || env.has(e.key)) continue;
     const requestId = requested.get(e.key);
+    if (e.exampleValue && !requestId) {
+      warnings.push({ kind: "env", detail: `${e.key} isn't set; .env.example has a value for it, which DeployNow doesn't apply. Set it with set_app_env unless the app has its own default` });
+      continue;
+    }
     missing.push({
       kind: e.secretGuess ? "secret" : "env",
       key: e.key,
