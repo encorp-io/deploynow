@@ -76,7 +76,7 @@ export function registryProvider(host: string): "dockerhub" | "ghcr" | "other" {
 export function canManageRegistry(actor: Actor, r: Pick<Registry, "ownerType" | "userId" | "projectId">): boolean {
   if (r.ownerType === "personal") return r.userId === actor.id;
   if (can(actor, "settings.manage")) return true;
-  return !!r.projectId && can(actor, "app.manage", { projectId: r.projectId });
+  return !!r.projectId && can(actor, "project.admin", { projectId: r.projectId });
 }
 
 /** May `actor` attach this login to an app in `projectId`? */

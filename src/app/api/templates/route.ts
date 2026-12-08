@@ -42,7 +42,7 @@ export async function POST(request: Request) {
   const name = String(body.name ?? "").trim() || template.name;
   const slug = String(body.slug ?? "").trim() || slugify(name);
   const destinationId = body.backupDestinationId ? String(body.backupDestinationId) : "";
-  if (destinationId && !can(user, "backup.manage")) return bad("You don't have permission to create backup policies", 403);
+  if (destinationId && !can(user, "backup.policy")) return bad("You don't have permission to create backup policies", 403);
   const deploy = body.deploy !== false;
   if (deploy && !can(user, "app.deploy", { projectId: project.id })) return bad("You don't have permission to deploy", 403);
 

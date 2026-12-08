@@ -10,6 +10,8 @@ import { checkAuthorizeRequest, errorsMayRedirect } from "@/lib/oauth/server";
 import { roleAtLeast } from "@/lib/rbac";
 import ConsentForm from "./ConsentForm";
 import AuthShell from "@/components/AuthShell";
+import { prisma } from "@/lib/prisma";
+import { visibleProjectFilter } from "@/lib/apps/access";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +46,7 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
   const max = maxConnectionRole(user);
   const options = SCOPES.filter((s) => roleAtLeast(max, s.role)).map((s) => ({ role: s.role, label: s.label, text: s.text }));
   const asked = req.requestedRole && roleAtLeast(max, req.requestedRole) ? req.requestedRole : "viewer";
+  const projects = await prisma.project.findMany({ where: visibleProjectFilter(user), select: { id: true, name: true }, orderBy: { name: "asc" } });
   let returnTo = req.redirectUri;
   try {
     const u = new URL(req.redirectUri);
@@ -62,6 +65,7 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
       options={options}
       initialRole={asked}
       server={new URL(ctx.issuer).host}
+      projects={projects}
     />
   );
 }

@@ -148,9 +148,9 @@ describe("adopting a stack", () => {
   });
 
   it("needs app.manage on the target project", async () => {
-    signInAs("operator", { bindings: [{ role: "admin", scopeType: "endpoint", scopeId: EP }] });
+    signInAs("viewer", { bindings: [{ role: "admin", scopeType: "endpoint", scopeId: EP }] });
     expect((await ADOPT(req("POST", { environmentId: ENV }), p("blog"))).status).toBe(403);
-    signInAs("operator", { bindings: [{ role: "admin", scopeType: "endpoint", scopeId: EP }, { role: "admin", scopeType: "project", scopeId: PROJECT }] });
+    signInAs("viewer", { bindings: [{ role: "admin", scopeType: "endpoint", scopeId: EP }, { role: "operator", scopeType: "project", scopeId: PROJECT }] });
     expect((await ADOPT(req("POST", { environmentId: ENV }), p("blog"))).status).toBe(201);
   });
 

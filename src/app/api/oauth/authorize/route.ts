@@ -3,11 +3,14 @@ import { readJson, requireUser } from "@/lib/apiAuth";
 import { audit, clientIp } from "@/lib/audit";
 import { OAuthError } from "@/lib/oauth/clients";
 import { issuerUrl, mcpEnabled, mcpResourceUrl, scopeForRole } from "@/lib/oauth/config";
-import { approve, checkAuthorizeRequest, errorRedirect, errorsMayRedirect } from "@/lib/oauth/server";
+import { approve, checkAuthorizeRequest, errorRedirect, errorsMayRedirect, validProjectIds } from "@/lib/oauth/server";
+import { prisma } from "@/lib/prisma";
+import { visibleProjectFilter } from "@/lib/apps/access";
 
 /**
  * The consent screen's answer. Body: { query: the /oauth/authorize query string,
- * decision: "allow" | "deny", role: "viewer" | "operator" | "admin" }.
+ * decision: "allow" | "deny", role: "viewer" | "operator" | "admin", projectIds?: [] }.
+ * projectIds limits the connection to those projects; empty or left out = all.
  * Returns { redirect } for the browser to follow back to the app.
  */
 export async function POST(request: Request) {
@@ -34,7 +37,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ redirect: errorRedirect(req.redirectUri, "access_denied", "The person declined access", req.state, ctx.issuer) });
   }
   try {
-    const { grant, redirect } = await approve(user, req, String(body.role ?? ""), ctx);
+    const projectIds = await validProjectIds(body.projectIds);
+    if (projectIds.length) {
+      const visible = await prisma.project.count({ where: { AND: [visibleProjectFilter(user), { id: { in: projectIds } }] } });
+      if (visible !== projectIds.length) return NextResponse.json({ error: "Unknown project" }, { status: 400 });
+    }
+    const { grant, redirect } = await approve(user, req, String(body.role ?? ""), ctx, projectIds);
     await audit({
       actor,
       ip,
@@ -42,7 +50,7 @@ export async function POST(request: Request) {
       targetType: "oauth_grant",
       targetId: grant.id,
       message: `${user.email} connected ${req.client.name} with ${scopeForRole(grant.role).split(" ").pop()} access`,
-      details: `redirect ${new URL(req.redirectUri).origin}`,
+      details: `redirect ${new URL(req.redirectUri).origin}${projectIds.length ? `; limited to ${projectIds.length} project${projectIds.length === 1 ? "" : "s"}` : ""}`,
     });
     return NextResponse.json({ redirect });
   } catch (err) {

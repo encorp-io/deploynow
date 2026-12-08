@@ -11,7 +11,7 @@ type Params = { params: Promise<{ id: string }> };
 /** Show the GitHub webhook secret (step-up), so it can be pasted into GitHub. */
 export async function GET(request: Request, { params }: Params) {
   const { id } = await params;
-  const gate = await appGate(id, "app.manage");
+  const gate = await appGate(id, "app.secrets");
   if (!gate.ok) return gate.response;
   const stepUp = requireStepUp(gate.user);
   if (stepUp) return stepUp;
@@ -21,7 +21,7 @@ export async function GET(request: Request, { params }: Params) {
 /** Make a new secret; the old one stops working. */
 export async function POST(request: Request, { params }: Params) {
   const { id } = await params;
-  const gate = await appGate(id, "app.manage");
+  const gate = await appGate(id, "app.secrets");
   if (!gate.ok) return gate.response;
   const stepUp = requireStepUp(gate.user);
   if (stepUp) return stepUp;

@@ -16,6 +16,10 @@ export interface AuditInput {
   ip?: string;
   outcome?: "success" | "failure";
   details?: string;
+  /** The project the event is about, for "What the agent did" */
+  projectId?: string | null;
+  /** "mcp:<app name>" for an AI connection */
+  via?: string;
 }
 
 /**
@@ -38,6 +42,8 @@ export async function audit(input: AuditInput): Promise<void> {
         ip: input.ip ?? "",
         outcome: input.outcome ?? "success",
         details: (input.details ?? "").slice(0, 4000),
+        projectId: input.projectId ?? null,
+        via: (input.via ?? "").slice(0, 120),
       },
     });
   } catch (err) {

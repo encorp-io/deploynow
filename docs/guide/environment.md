@@ -17,6 +17,10 @@ All configuration of an app lives in its **Environment** tab, never in the image
 
 Changes apply on the next deploy.
 
+## Secrets an AI assistant asks for
+
+An AI assistant connected to DeployNow can't see, send or receive a secret value. When an app needs one, the assistant creates a **request** and gives you its link. On that page you type each value, or choose **Generate** for a random password or key (shown to you once, so you can save it in your password manager). The values go straight into the app's encrypted secrets, and the assistant only learns which names are filled in. Requests expire after 24 hours. Operators may fill secrets in, but only admins can reveal them later.
+
 ## How the values reach the app
 
 - **Image and Dockerfile apps:** every variable becomes an environment variable of the container.

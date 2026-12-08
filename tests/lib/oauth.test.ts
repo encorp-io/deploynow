@@ -373,7 +373,9 @@ describe("MCP endpoint", () => {
     const list = await rpc(tokens.access_token, { jsonrpc: "2.0", id: 2, method: "tools/list" }, { "mcp-protocol-version": "2025-06-18" });
     const names = list.body.result.tools.map((t: { name: string }) => t.name);
     expect(names).toEqual(expect.arrayContaining(["list_endpoints", "list_projects", "deploy_app", "container_logs", "run_backup"]));
-    expect(names).not.toContain("set_app_env");
+    // Operators set up services now; deleting stays out of MCP entirely
+    expect(names).toEqual(expect.arrayContaining(["set_app_env", "create_app", "request_env_secrets", "get_app_readiness"]));
+    expect(names.filter((n: string) => n.startsWith("delete_") && n !== "delete_backup_policy")).toEqual([]);
     const deploy = list.body.result.tools.find((t: { name: string }) => t.name === "control_container");
     expect(deploy.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true });
 

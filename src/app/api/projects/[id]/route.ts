@@ -29,6 +29,7 @@ export async function GET(_req: Request, { params }: Params) {
   return NextResponse.json({
     ...gate.project,
     canManage: can(gate.user, "app.manage", { projectId: id }),
+    canDelete: can(gate.user, "project.admin", { projectId: id }) && can(gate.user, "project.manage"),
     environments: environments.map((e) => ({
       id: e.id,
       name: e.name,

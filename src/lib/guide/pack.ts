@@ -108,7 +108,7 @@ export function skillMarkdown(topics: GuideTopic[], url?: string | null): string
   const t = prepareTopic(topics);
   const body = renderGuide(t.markdown, { url, links: "github" });
   const where = url ? `the DeployNow at ${url} (MCP server ${url}/mcp)` : "a DeployNow MCP server";
-  return `---\nname: ${SKILL_NAME}\ndescription: ${SKILL_DESCRIPTION}\n---\n\n# Make a repository DeployNow-ready\n\n[DeployNow](${REPO}) is a self-hosted deploy platform for Docker machines: it runs apps from container images, Dockerfiles or compose files, routes domains with HTTPS, keeps variables and secrets encrypted, updates apps and backs up their data.\n\n${body.trimEnd()}\n\n## Deploying through the DeployNow connection\n\nWhen ${where} is connected, use its tools once the image is published: list_projects and get_app to find the app, deploy_app to deploy, get_deployment to follow it, container_logs when something fails. Use set_app_env only after the user confirmed the variables. Creating the app itself happens in DeployNow (Projects → New app), as described in DEPLOY.md.\n`;
+  return `---\nname: ${SKILL_NAME}\ndescription: ${SKILL_DESCRIPTION}\n---\n\n# Make a repository DeployNow-ready\n\n[DeployNow](${REPO}) is a self-hosted deploy platform for Docker machines: it runs apps from container images, Dockerfiles or compose files, routes domains with HTTPS, keeps variables and secrets encrypted, updates apps and backs up their data.\n\n${body.trimEnd()}\n\n## Deploying through the DeployNow connection\n\nWhen ${where} is connected, follow step 10 to set the app up and deploy it with its tools: create_project, create_app (dry_run first), set_app_env for plain values, request_env_secrets for secrets (the user types them into DeployNow; no tool takes a secret value), add_domain, create_backup_policy, get_app_readiness and deploy_app. Follow deployments with get_deployment, and use container_logs when something fails.\n`;
 }
 
 export interface PackFile {
@@ -149,7 +149,7 @@ description: Deploy this app with DeployNow and follow the deployment until it f
 argument-hint: "[project/environment/app or app id]"
 ---
 
-Deploy with the DeployNow MCP tools. Find the app with list_projects (match $ARGUMENTS, or this repository's name or image), confirm the app and environment with the user if more than one fits, call deploy_app, then follow get_deployment until it succeeds or fails. On failure, read the deployment log and container_logs, explain the cause and suggest a fix. If the deploynow MCP server isn't connected, say how to connect it (see the plugin README) and stop.
+Deploy with the DeployNow MCP tools. Find the app with list_projects (match $ARGUMENTS, or this repository's name or image), confirm the app and environment with the user if more than one fits, If no app fits, offer to set it up first (step 10 of the deploynow-ready skill: create_app with dry_run, request_env_secrets for secrets, add_domain). Call get_app_readiness, then deploy_app; if it returns confirmationRequired, give the user the link and wait with get_confirmation. Then follow get_deployment until it succeeds or fails. On failure, read the deployment log and container_logs, explain the cause and suggest a fix. If the deploynow MCP server isn't connected, say how to connect it (see the plugin README) and stop.
 
 $ARGUMENTS
 `;

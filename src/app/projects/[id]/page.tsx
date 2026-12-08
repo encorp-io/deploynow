@@ -3,7 +3,7 @@
 import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Boxes, Globe, Layers, LayoutTemplate, Plus, Trash2 } from "lucide-react";
+import { Bot, Boxes, Globe, Layers, LayoutTemplate, Plus, Trash2 } from "lucide-react";
 import { useApi } from "@/components/AppShell";
 import { Badge, Button, Card, ErrorText, Field, IconButton, Input, Modal, PageHeader, PageSkeleton, Select, timeAgo } from "@/components/ui";
 import { useConfirm, useToast } from "@/components/feedback";
@@ -24,7 +24,7 @@ interface AppRow {
   lastDeployment: { id: string; status: string; createdAt: string; finishedAt: string | null; commitSha: string } | null;
 }
 interface EnvRow { id: string; name: string; slug: string; defaultEndpoint: { id: string; name: string } | null; apps: AppRow[] }
-interface ProjectView { id: string; name: string; description: string; canManage: boolean; environments: EnvRow[] }
+interface ProjectView { id: string; name: string; description: string; canManage: boolean; canDelete?: boolean; environments: EnvRow[] }
 
 export default function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -119,10 +119,11 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
         actions={
           project.canManage && (
             <>
-              {appCount === 0 && (
+              {appCount === 0 && project.canDelete && (
                 <IconButton label="Delete project" variant="danger" onClick={deleteProject}><Trash2 className="w-4 h-4" /></IconButton>
               )}
               <Button variant="secondary" onClick={() => setNewEnv({ name: "", endpointId: endpoints[0]?.id ?? "" })}><Plus className="w-4 h-4" /> Environment</Button>
+              <Link href={`/projects/${id}/agent`} className="inline-flex items-center gap-2 px-3.5 py-2 rounded-[10px] text-sm font-medium text-text-secondary hover:text-text-primary hover:bg-bg-card-hover"><Bot className="w-4 h-4" /> What the agent did</Link>
             </>
           )
         }
@@ -138,7 +139,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
               </h2>
               {project.canManage && (
                 <div className="flex gap-2">
-                  {env.apps.length === 0 && project.environments.length > 1 && (
+                  {env.apps.length === 0 && project.environments.length > 1 && project.canDelete && (
                     <IconButton label={`Delete ${env.name}`} onClick={() => deleteEnv(env)}><Trash2 className="w-4 h-4" /></IconButton>
                   )}
                   <Button variant="secondary" onClick={() => setFromTemplate(env)}>

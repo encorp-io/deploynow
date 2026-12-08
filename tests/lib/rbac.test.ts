@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { can, canAssignRole, effectiveRole, normalizeRole } from "@/lib/rbac";
+import { canPlaceOn } from "@/lib/apps/placement";
 
 const A = "endpoint-a";
 const B = "endpoint-b";
@@ -48,5 +49,31 @@ describe("rbac", () => {
     expect(canAssignRole("owner", "owner")).toBe(true);
     expect(canAssignRole("admin", "operator")).toBe(true);
     expect(canAssignRole("operator", "viewer")).toBe(false);
+  });
+
+  it("lets operators set up services but keeps deleting and secrets with admins", () => {
+    const op = { role: "operator" };
+    for (const p of ["project.create", "app.manage", "app.env", "backup.policy"] as const) expect(can(op, p, { projectId: "p" }), p).toBe(true);
+    for (const p of ["project.admin", "app.secrets", "project.manage", "backup.manage"] as const) expect(can(op, p, { projectId: "p" }), p).toBe(false);
+    expect(can({ role: "viewer" }, "project.create")).toBe(false);
+  });
+
+  it("keeps a project-limited connection inside its projects", () => {
+    const conn = { role: "admin", projectScope: ["p1"] };
+    expect(can(conn, "app.manage", { projectId: "p1" })).toBe(true);
+    expect(can(conn, "app.manage", { projectId: "p2" })).toBe(false);
+    expect(can(conn, "project.view")).toBe(false);
+    expect(can(conn, "project.create")).toBe(true);
+    expect(can(conn, "backup.policy")).toBe(true);
+    expect(can(conn, "endpoint.view", { endpointId: A })).toBe(true);
+    expect(can(conn, "container.logs", { endpointId: A })).toBe(false);
+    expect(can(conn, "container.control", { endpointId: A })).toBe(false);
+    expect(can(conn, "audit.view")).toBe(false);
+    expect(can(conn, "users.manage")).toBe(false);
+    // It may still place its own apps where the person could
+    expect(canPlaceOn(conn, A)).toBe(true);
+    expect(canPlaceOn({ role: "viewer", projectScope: ["p1"] }, A)).toBe(false);
+    // No limit: as before
+    expect(can({ role: "admin", projectScope: null }, "audit.view")).toBe(true);
   });
 });

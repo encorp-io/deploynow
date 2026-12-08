@@ -55,13 +55,21 @@ export const PERMISSIONS = {
   "project.view": { min: "viewer", scoped: true },
   "app.logs": { min: "operator", scoped: true },
   "app.deploy": { min: "operator", scoped: true },
-  "app.manage": { min: "admin", scoped: true },
+  // Operators create and change apps, environments and domains (Martin's call, 2026-12-08).
+  // Deleting, reading secrets back and project-wide registry logins stay with admins.
+  "app.manage": { min: "operator", scoped: true },
+  // Change an app's variables; secret values are write-only for everyone
+  "app.env": { min: "operator", scoped: true },
   "app.secrets": { min: "admin", scoped: true },
+  "project.admin": { min: "admin", scoped: true },
+  "project.create": { min: "operator", scoped: false },
   "project.manage": { min: "admin", scoped: false },
   "notifications.manage": { min: "admin", scoped: false },
   // Phase 3
   "backup.view": { min: "operator", scoped: false },
   "backup.run": { min: "operator", scoped: false },
+  // Backup policies for apps; destinations (their S3 keys), repositories and removing policies stay admin
+  "backup.policy": { min: "operator", scoped: false },
   "backup.manage": { min: "admin", scoped: false },
   "backup.restore": { min: "admin", scoped: false },
   "task.view": { min: "operator", scoped: false },
@@ -82,6 +90,31 @@ export interface Binding {
 export interface Subject {
   role: string;
   bindings?: Binding[];
+  /**
+   * Set for an AI connection limited to some projects: it may only touch those
+   * projects, read endpoints, and use the backup and monitoring actions its MCP
+   * tools narrow to those projects. Null or absent: no limit.
+   */
+  projectScope?: string[] | null;
+}
+
+/** Instance-wide actions a project-limited connection keeps (its MCP tools narrow them to its projects). */
+const SCOPED_CONNECTION_UNSCOPED: ReadonlySet<string> = new Set(["monitoring.view", "project.create", "backup.view", "backup.run", "backup.policy"]);
+/** Endpoint actions a project-limited connection keeps: reading only. */
+const SCOPED_CONNECTION_ENDPOINT: ReadonlySet<string> = new Set(["endpoint.view", "container.inspect"]);
+
+function isProjectPermission(p: string): boolean {
+  return p.startsWith("project.") || p.startsWith("app.");
+}
+
+/** False when a project-limited connection asks for something outside its projects. */
+export function withinProjectScope(subject: Subject, permission: Permission, scope?: Scope): boolean {
+  const limit = subject.projectScope;
+  if (!limit) return true;
+  if (permission === "project.create") return true;
+  if (isProjectPermission(permission)) return !!scope?.projectId && limit.includes(scope.projectId);
+  if (PERMISSIONS[permission].scoped) return SCOPED_CONNECTION_ENDPOINT.has(permission);
+  return SCOPED_CONNECTION_UNSCOPED.has(permission);
 }
 
 export interface Scope {
@@ -101,6 +134,7 @@ export function effectiveRole(subject: Subject, scope?: Scope): Role {
 }
 
 export function can(subject: Subject, permission: Permission, scope?: Scope): boolean {
+  if (!withinProjectScope(subject, permission, scope)) return false;
   const rule = PERMISSIONS[permission];
   const role = rule.scoped ? effectiveRole(subject, scope) : normalizeRole(subject.role);
   return roleAtLeast(role, rule.min);

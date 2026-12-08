@@ -210,7 +210,7 @@ describe("templates API", () => {
   });
 
   it("creates an app with its domain, secrets and backup policy, then deploys", async () => {
-    signInAs("operator");
+    signInAs("viewer");
     expect((await templates.POST(req("POST", { templateId: "n8n", environmentId: envId }))).status).toBe(403);
     signInAs("admin");
     const dest = await prisma.backupDestination.create({ data: { name: "r2", endpointUrl: "https://x.r2.cloudflarestorage.com", bucket: "b", accessKeyId: "a", secretKey: encryptSecret("s") } });

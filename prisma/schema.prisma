@@ -264,10 +264,15 @@ model AuditEvent {
   outcome    String   @default("success") // success, failure
   message    String
   details    String   @default("")
+  // The project an event is about, when known ("What the agent did" lists them per project)
+  projectId  String?
+  // How the actor came in: "" for the UI, "mcp:<app name>" for an AI connection
+  via        String   @default("")
 
   @@index([createdAt])
   @@index([action])
   @@index([endpointId])
+  @@index([projectId, createdAt])
 }
 
 // v1 legacy — copied into AuditEvent by the v2 upgrade step, no longer written
@@ -361,6 +366,11 @@ model Application {
   updateInfo          String      @default("") // JSON { changes, tags } of what the last check found; "" = up to date
   updateError         String      @default("") // why the last check (partly) failed
   updateCheckedAt     DateTime?
+  // What DeployNow found when the app's source was checked (MCP create_app / update_app_source):
+  // JSON { services, exposedPorts, expectedEnv: [{key, secretGuess, hasDefault}], checkedAt }. "" = never checked
+  sourceCheck         String      @default("")
+  // "mcp:<connection id>" when an AI connection created the app (daily limit per connection)
+  createdVia          String      @default("")
   status              String      @default("new") // new, deploying, running, failed, stopped
   currentDeploymentId String?
   createdAt           DateTime    @default(now())
@@ -909,6 +919,8 @@ model OAuthGrant {
   userId     String
   user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   role       String // highest role the connection acts with: viewer, operator, admin
+  // Comma-separated project ids the connection is limited to; "" = every project the person can reach
+  projectIds String       @default("")
   createdAt  DateTime     @default(now())
   lastUsedAt DateTime?
   lastUsedIp String       @default("")
@@ -945,4 +957,40 @@ model OAuthToken {
   createdAt DateTime   @default(now())
 
   @@index([grantId])
+}
+
+// ─── AI agents ────────────────────────────────────────────────────────────────
+
+// Something an AI connection asked a person to do in DeployNow, because the agent may not:
+//   env_secrets     fill in (or let DeployNow generate) secret values for an app
+//   registry_login  add a registry login (user + token)
+//   confirm         approve an irreversible or public step: first_deploy, remove_domain,
+//                   delete_backup_policy
+// The agent follows it with get_secret_request / get_confirmation and never sees a value.
+model AgentRequest {
+  id               String    @id @default(cuid())
+  kind             String // env_secrets, registry_login, confirm
+  status           String    @default("pending") // pending, completed, rejected, expired, failed
+  // Who connected the agent, and which connection asked
+  userId           String
+  connection       String // oauth:<grant id> or token:<api token id>
+  connectionName   String    @default("")
+  projectId        String?
+  applicationId    String?
+  // confirm: the step to run once a person approves
+  action           String    @default("")
+  // JSON: env_secrets {keys: [{key, hint, generate}]}; registry_login {registry, scope, purpose};
+  // confirm {…the step's arguments, summary}. Never a secret value.
+  payload          String    @default("{}")
+  message          String    @default("")
+  // JSON: env_secrets {filled: [key]}; registry_login {registryId}; confirm {deploymentId…} or {error}
+  result           String    @default("{}")
+  expiresAt        DateTime
+  completedAt      DateTime?
+  completedByEmail String    @default("")
+  createdAt        DateTime  @default(now())
+
+  @@index([applicationId, status])
+  @@index([projectId, createdAt])
+  @@index([connection, createdAt])
 }

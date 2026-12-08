@@ -8,6 +8,26 @@ versions fix bugs. Every version upgrades the database by itself.
 
 ## [Unreleased]
 
+### Added
+
+- AI assistants can set up a new service end to end over MCP: `create_project`,
+  `create_environment`, `create_app` (checks the repository, compose policy, images and
+  `.env.example` first, with `dry_run`), `update_app_source`, `add_domain`, `check_domain`,
+  `create_backup_policy`, `get_app_readiness` and a `deploy_app` that refuses apps that
+  aren't ready. No tool accepts or returns a secret: `request_env_secrets` and
+  `request_registry_login` give the person a DeployNow link where they type the values
+  (or let DeployNow generate them). The first deploy, removing a domain and removing a
+  backup policy wait for the person to confirm on a link.
+- AI connections can be limited to some projects, may create 5 apps a day
+  (`MCP_MAX_APPS_PER_DAY`), and each project has a **What the agent did** page.
+
+### Changed
+
+- Operators can now create and change projects, environments, apps, domains and backup
+  policies in the UI, the API and MCP. Deleting projects, apps and environments, reading
+  secrets back, webhooks, project-wide registry logins and backup destinations stay with
+  admins. Operators may fill in secret values, which stay write-only.
+
 ### Fixed
 
 - Updating DeployNow from Settings no longer fails with "has no valid signature … exec

@@ -30,7 +30,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const gate = await requireUser("project.manage");
+  const gate = await requireUser("project.create");
   if (!gate.ok) return gate.response;
   const body = await readJson(request);
   const name = String(body.name ?? "").trim();

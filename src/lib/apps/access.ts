@@ -58,10 +58,12 @@ export async function appGate(appId: string, permission: Permission): Promise<{ 
 }
 
 /** The projects a user may see. */
-export function visibleProjectFilter(user: CurrentUser) {
-  if (can(user, "project.view")) return {};
+export function visibleProjectFilter(user: Pick<CurrentUser, "role" | "bindings" | "projectScope">) {
+  const everything = can({ role: user.role, bindings: user.bindings }, "project.view");
+  const limit = user.projectScope;
+  if (everything) return limit ? { id: { in: limit } } : {};
   const ids = user.bindings.filter((b) => b.scopeType === "project").map((b) => b.scopeId);
-  return { id: { in: ids } };
+  return { id: { in: limit ? ids.filter((i) => limit.includes(i)) : ids } };
 }
 
 export { publicOrigin } from "../publicOrigin";

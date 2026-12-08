@@ -39,8 +39,8 @@ export const CODE_TTL_S = 5 * 60;
  */
 export const SCOPES = [
   { scope: "read", role: "viewer", label: "Read only", text: "See endpoints, containers, apps, deployments, backups, tasks, alerts and metrics. Environment variable values stay hidden." },
-  { scope: "operate", role: "operator", label: "Operate", text: "Also read logs and the audit log, start, stop and restart containers, deploy, roll back, and run backups and tasks." },
-  { scope: "admin", role: "admin", label: "Admin", text: "Also change app environment variables and secrets. Secret values are write-only and never shown." },
+  { scope: "operate", role: "operator", label: "Operate", text: "Also read logs and the audit log, control containers, deploy and roll back, run backups and tasks, and set up new services: projects, apps, plain variables, domains and backup policies. Secrets, registry tokens and first deploys go through you." },
+  { scope: "admin", role: "admin", label: "Admin", text: "Also act on admin-only parts of your projects, such as project-wide registry logins. Secret values stay write-only and are never shown." },
 ] as const satisfies readonly { scope: string; role: Role; label: string; text: string }[];
 
 export type ConnectionRole = (typeof SCOPES)[number]["role"];

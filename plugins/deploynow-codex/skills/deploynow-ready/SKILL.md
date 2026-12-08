@@ -227,8 +227,23 @@ Write a short page for the people who deploy it:
 - `docker compose config` parses the compose file (with a copy of `.env.example` as `.env`).
 - The workflow YAML is valid and the image name is lowercase.
 - Nothing in the diff contains a real secret.
-- Then tell the user, in a few lines: which files you added or changed, the port and the health path, the variables they must fill in, and the next step in DeployNow. If you are connected to DeployNow, offer to deploy the app with its tools once the image is published and the app exists in DeployNow.
+- Then tell the user, in a few lines: which files you added or changed, the port and the health path, the variables they must fill in, and the next step in DeployNow. If you are connected to DeployNow, offer to set the app up and deploy it with its tools (step 10) once the changes are pushed and the image is published.
+
+## Step 10: Set it up in DeployNow (when you are connected)
+
+If the DeployNow MCP server is connected and the user agrees, set the service up yourself instead of the manual steps in DEPLOY.md. You never see or send a secret: the user types secrets into DeployNow.
+
+1. `list_projects`; if there is no project for this app, `create_project` (and `create_environment` if it needs one besides production). `list_endpoints` gives the machine to deploy to.
+2. `create_app` with `dry_run: true` and the repository, branch and compose file (or the image). Fix what it reports in the repository, push, and call it again. Then call it without `dry_run`.
+3. `set_app_env` for plain values only (ports, modes, public URLs). Never put a password, token or key in it.
+4. `request_env_secrets` with the names of the secrets (from `.env.example`), and ask the user to open the link and fill them in. Use `generate` for passwords the app makes up itself (database passwords, session keys). Check with `get_secret_request`.
+5. If the image is private and `list_registry_logins` has none for it, `request_registry_login`, then `update_app_source` with the login's id.
+6. `add_domain` with the host and the container port, and tell the user which DNS record to create. `check_domain` shows when it is ready.
+7. `list_backup_destinations`, then `create_backup_policy` for the databases and volumes, if a destination exists.
+8. `get_app_readiness`. When it is ready, `deploy_app`. The first deploy returns a link: ask the user to confirm it, wait with `get_confirmation`, then follow the deployment with `get_deployment`.
+
+Report what you created, the links the user still has to open, and the app's address.
 
 ## Deploying through the DeployNow connection
 
-When a DeployNow MCP server is connected, use its tools once the image is published: list_projects and get_app to find the app, deploy_app to deploy, get_deployment to follow it, container_logs when something fails. Use set_app_env only after the user confirmed the variables. Creating the app itself happens in DeployNow (Projects → New app), as described in DEPLOY.md.
+When a DeployNow MCP server is connected, follow step 10 to set the app up and deploy it with its tools: create_project, create_app (dry_run first), set_app_env for plain values, request_env_secrets for secrets (the user types them into DeployNow; no tool takes a secret value), add_domain, create_backup_policy, get_app_readiness and deploy_app. Follow deployments with get_deployment, and use container_logs when something fails.

@@ -51,6 +51,8 @@ export async function GET(request: Request, { params }: Params) {
     can: {
       deploy: can(user, "app.deploy", { projectId }),
       manage: can(user, "app.manage", { projectId }),
+      env: can(user, "app.env", { projectId }),
+      delete: can(user, "project.admin", { projectId }),
       secrets: can(user, "app.secrets", { projectId }),
       logs: can(user, "app.logs", { projectId }),
       // Runtime logs and the console go through the endpoint's container routes
@@ -69,7 +71,7 @@ export async function PATCH(request: Request, { params }: Params) {
   if (body.slug !== undefined && body.slug !== app.slug) {
     return NextResponse.json({ error: "The Docker name can't change after creation" }, { status: 400 });
   }
-  if (body.env !== undefined && !can(user, "app.secrets", { projectId: app.environment.projectId })) {
+  if (body.env !== undefined && !can(user, "app.env", { projectId: app.environment.projectId })) {
     return NextResponse.json({ error: "You don't have permission to change environment variables" }, { status: 403 });
   }
   let input;
@@ -96,7 +98,7 @@ export async function PATCH(request: Request, { params }: Params) {
 
 export async function DELETE(request: Request, { params }: Params) {
   const { id } = await params;
-  const gate = await appGate(id, "app.manage");
+  const gate = await appGate(id, "project.admin");
   if (!gate.ok) return gate.response;
   const { app, user } = gate;
   const stepUp = requireStepUp(user);
