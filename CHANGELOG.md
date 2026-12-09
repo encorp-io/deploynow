@@ -13,7 +13,7 @@ versions fix bugs. Every version upgrades the database by itself.
 Private repositories on GitHub, GitLab, Bitbucket or your own Git server now deploy with
 their own Git accounts, kept apart from registry logins, and **Check access** says which
 account can read a repository or exactly why GitHub refused it. Sign-in picks up the latest
-next-auth security fixes.
+next-auth security fixes, and the database layer moves to Prisma 7.
 
 ### Added
 
@@ -24,6 +24,13 @@ next-auth security fixes.
 
 - Dependency updates: Next.js 16.5.0 and other minor and patch updates (jose, ws,
   lucide-react, cron-parser, postcss), and newer GitHub Actions for CI and releases.
+- Prisma 7 (from 5.22), with the better-sqlite3 driver adapter and `prisma.config.ts`.
+  Dates are still stored as Unix milliseconds, so existing databases need no data
+  migration. The Docker image is about 250 MB larger, for the Prisma 7 tooling that runs
+  migrations on start.
+- For contributors: Prisma commands and the migration scripts read the database URL from
+  `prisma.config.ts` (which loads `.env`), the seed command moved there from
+  `package.json`, and `prisma db push --skip-generate` no longer exists.
 
 ### Fixed
 
