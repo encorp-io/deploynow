@@ -30,4 +30,4 @@ Allow: /
 User-agent: Applebot-Extended
 Allow: /
 
-Sitemap: https://deploynow.encorp.ai/sitemap.xml
+Sitemap: https://deploynow.io/sitemap.xml
