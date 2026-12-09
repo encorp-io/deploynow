@@ -86,7 +86,12 @@ export function usableTokens(repoUrl: string, tokens: string | GitToken[] | unde
   return list.filter((t) => t.token && !seen.has(t.token) && seen.add(t.token));
 }
 
-type GitFailure = "denied" | "unauthenticated" | "not-found";
+export type GitFailure = "denied" | "unauthenticated" | "not-found";
+
+/** Fetch attempts: each token, then once without one; just anonymous when there are none. */
+export function fetchAttempts(tokens: GitToken[]): (GitToken | null)[] {
+  return [...tokens, null];
+}
 
 /** What git's output says went wrong, when it was about access. */
 export function gitAccessFailure(lines: string[]): GitFailure | null {
@@ -159,10 +164,12 @@ export async function checkout(
   await run(["init", "--quiet"]);
   await run(["remote", "add", "origin", repoUrl]);
   const target = ref.sha ?? `refs/heads/${ref.branch}`;
-  // Each token in turn (the Settings token first, then GitHub logins this app may use);
-  // the next one is tried only when GitHub refused the last
-  const attempts: (GitToken | null)[] = tokens.length ? tokens : [null];
+  // Each token in turn (the Settings token first, then GitHub logins this app may use),
+  // then without one, so a stale token can't break a public repository. The next
+  // attempt runs only when GitHub refused the last.
+  const attempts = fetchAttempts(tokens);
   const tried: string[] = [];
+  let tokenFailure: { failure: GitFailure; lines: string[] } | null = null;
   for (let i = 0; i < attempts.length; i++) {
     const t = attempts[i];
     env = gitEnv(repoUrl, t?.token);
@@ -170,17 +177,21 @@ export async function checkout(
     try {
       await run(["fetch", "--depth", "1", "--no-tags", "--quiet", "origin", target], (l) => lines.push(l));
       for (const l of lines) opts.log(l);
-      if (t && i > 0) opts.log(`Fetched with ${t.label}`);
+      if (i > 0) opts.log(`Fetched ${t ? `with ${t.label}` : "without a token"}`);
       break;
     } catch (err) {
       const failure = gitAccessFailure(lines);
       if (t) tried.push(t.label);
+      if (t && failure) tokenFailure = { failure, lines };
       if (failure && i < attempts.length - 1) {
-        opts.log(`GitHub refused ${t?.label ?? "the request"}; trying ${attempts[i + 1]!.label}`);
+        const next = attempts[i + 1];
+        opts.log(`GitHub refused ${t?.label ?? "the request"}; trying ${next ? next.label : "without a token"}`);
         continue;
       }
-      for (const l of lines) opts.log(l);
-      if (failure) throw new Error(explainGitAccess(failure, repoUrl, tried));
+      // Report what GitHub said to the tokens, not to the anonymous retry
+      const report = failure && tokenFailure ? tokenFailure : { failure, lines };
+      for (const l of report.lines) opts.log(l);
+      if (report.failure) throw new Error(explainGitAccess(report.failure, repoUrl, tried));
       throw err;
     }
   }

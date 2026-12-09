@@ -27,7 +27,7 @@ import { registryDigests } from "../registryDigests";
 import { isCurrent } from "../polling";
 import { appPullContext, githubTokens, registryAuthFor, type PullContext } from "../registryAuth";
 import { DeployBusyError, enqueueDeploy } from "../jobs";
-import { BRANCH_RE, explainGitAccess, gitAccessFailure, gitEnv, usableTokens, type GitToken } from "../deploy/git";
+import { BRANCH_RE, explainGitAccess, fetchAttempts, gitAccessFailure, gitEnv, usableTokens, type GitFailure, type GitToken } from "../deploy/git";
 import { runCommand } from "../docker/cliBridge";
 import { readStoredEnv, resolveEnv } from "./env";
 import { interpolate } from "../deploy/compose";
@@ -198,8 +198,10 @@ export function summarize(changes: Change[]): string {
 export async function remoteBranchHead(repo: string, branch: string, tokens: string | GitToken[] = ""): Promise<string> {
   if (!BRANCH_RE.test(branch)) throw new Error("Invalid branch name");
   const usable = usableTokens(repo, tokens || undefined);
-  const attempts: (GitToken | null)[] = usable.length ? usable : [null];
+  // Each token, then without one (a stale token mustn't break a public repository)
+  const attempts = fetchAttempts(usable);
   const tried: string[] = [];
+  let tokenFailure: GitFailure | null = null;
   let lines: string[] = [];
   for (let i = 0; i < attempts.length; i++) {
     const t = attempts[i];
@@ -216,8 +218,9 @@ export async function remoteBranchHead(repo: string, branch: string, tokens: str
     if (!failed) break;
     if (t) tried.push(t.label);
     const failure = gitAccessFailure(lines);
+    if (t && failure) tokenFailure = failure;
     if (failure && i < attempts.length - 1) continue;
-    if (failure) throw new Error(`Couldn't read ${branch} from the repository. ${explainGitAccess(failure, repo, tried)}`);
+    if (failure) throw new Error(`Couldn't read ${branch} from the repository. ${explainGitAccess(tokenFailure ?? failure, repo, tried)}`);
     const why = lines.filter((l) => !/^[0-9a-f]{40}\s/.test(l)).slice(-1)[0] || failed.message;
     throw new Error(`Couldn't read ${branch} from the repository: ${why}`);
   }
