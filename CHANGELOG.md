@@ -8,6 +8,13 @@ versions fix bugs. Every version upgrades the database by itself.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-09
+
+An AI assistant can now take a repository all the way to a running service over MCP:
+project, environment, app, domain, backups and the first deploy, while secret values and
+risky steps stay with a person in the DeployNow UI. Operators can set up projects and apps
+without an admin, and updating DeployNow from Settings works on Docker from snap again.
+
 ### Added
 
 - AI assistants can set up a new service end to end over MCP: `create_project`,
@@ -35,6 +42,14 @@ versions fix bugs. Every version upgrades the database by itself.
   `no-new-privileges` (such as Docker from snap). The signature check runs cosign again
   with less hardening there, and says when cosign couldn't run instead of calling the
   image unsigned.
+
+### Upgrading
+- No manual steps. Update from Settings → Updates, or set `DEPLOYNOW_TAG=1.3.0` and run
+  `docker compose pull && docker compose up -d`. The database upgrades itself on start.
+- Operators can now create projects, environments, apps, domains and backup policies.
+  Check who has the operator role under Team, and give the viewer role to anyone who
+  shouldn't. Existing AI connections keep access to every project you can reach until
+  you limit them under Account → AI connections.
 
 ## [1.2.0] - 2026-11-30
 
@@ -314,7 +329,8 @@ Dokploy. It is the successor of Encorp Deployer, rebuilt as a standalone product
 - From Encorp Deployer 1.x: see [docs/upgrading.md](docs/upgrading.md#from-encorp-deployer-1x).
 - Image tags changed: `latest` is now the newest stable release and `edge` follows `main`.
 
-[Unreleased]: https://github.com/encorp-io/deploynow/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/encorp-io/deploynow/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/encorp-io/deploynow/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/encorp-io/deploynow/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/encorp-io/deploynow/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/encorp-io/deploynow/releases/tag/v1.0.0
