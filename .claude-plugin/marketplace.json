@@ -13,7 +13,7 @@
       "source": "./plugins/deploynow",
       "description": "Prepare any repository for DeployNow (Dockerfile, CI image, compose, .env.example, health check) and deploy it from your AI assistant.",
       "version": "1.4.1",
-      "homepage": "https://deploynow.encorp.ai",
+      "homepage": "https://deploynow.io",
       "license": "MIT"
     }
   ]
