@@ -13,7 +13,7 @@ A static site with no build step, hosted on Cloudflare Pages:
 
 ## Search, AI answers (SEO, GEO, AEO)
 
-- The canonical address is `https://deploynow.encorp.ai/`. It appears in `index.html` (canonical, `og:*`, JSON-LD), `terms.html`, `robots.txt`, `sitemap.xml`, `llms.txt` and the AI prompt on the page. If the site lives elsewhere, replace it everywhere: `grep -rl deploynow.encorp.ai site | xargs sed -i 's#deploynow.encorp.ai#your.domain#g'`.
+- The canonical address is `https://deploynow.io/`. It appears in `index.html` (canonical, `og:*`, JSON-LD), `terms.html`, `robots.txt`, `sitemap.xml`, `llms.txt` and the AI prompt on the page. If the site lives elsewhere, replace it everywhere: `grep -rl deploynow.io site | xargs sed -i 's#deploynow.io#your.domain#g'`.
 - `index.html` has JSON-LD for the organization, the website, the app (`SoftwareApplication`), the install steps (`HowTo`) and the FAQ (`FAQPage`). Keep the FAQ JSON-LD and the visible FAQ section in sync.
 - `llms.txt` is a plain-text summary for AI answer engines. Update it when features change.
 - `robots.txt` allows all crawlers, AI crawlers included.
@@ -37,7 +37,7 @@ cd skills && rm -f ../site/downloads/deploynow-ready.zip && zip -r ../site/downl
    - Build command: leave empty
    - Build output directory: `site`
 3. Save and deploy. Pushes to `main` publish the site, and other branches and pull requests get preview URLs.
-4. Optional: under Custom domains, add the domain you want, such as `deploynow.encorp.ai`.
+4. Optional: under Custom domains, add the domain you want, such as `deploynow.io`.
 5. Optional: under Settings → Builds → Build watch paths, include only `site/*` so app changes don't trigger a site deploy.
 
 `_headers` sets security headers and caching for `assets/`.

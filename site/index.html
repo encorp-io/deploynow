@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DeployNow: AI-first, self-hosted deploys for vibecoders | Open source</title>
 <meta name="description" content="DeployNow is an open-source, AI-first deploy platform you host yourself. Your AI agent makes the repo deploy-ready, DeployNow builds, ships and monitors it on any Docker machine, and you can run it all from Claude, ChatGPT or Cursor over MCP. Install with one command. Replaces Portainer and Dokploy.">
-<link rel="canonical" href="https://deploynow.encorp.ai/">
+<link rel="canonical" href="https://deploynow.io/">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#05070d">
 <meta name="author" content="encorp.ai">
@@ -13,8 +13,8 @@
 <meta property="og:title" content="DeployNow: from prompt to production, on servers you own">
 <meta property="og:description" content="Open-source, AI-first deploy platform. One-command install, MCP for Claude, ChatGPT and Cursor, deploys, domains, secrets, monitoring and backups on every Docker machine you own.">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://deploynow.encorp.ai/">
-<meta property="og:image" content="https://deploynow.encorp.ai/assets/og.png">
+<meta property="og:url" content="https://deploynow.io/">
+<meta property="og:image" content="https://deploynow.io/assets/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="DeployNow: from prompt to production, on servers you own">
@@ -22,7 +22,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="DeployNow: from prompt to production, on servers you own">
 <meta name="twitter:description" content="Open-source, AI-first deploy platform you host yourself. One-command install, MCP for your AI agent, every Docker machine in one dashboard.">
-<meta name="twitter:image" content="https://deploynow.encorp.ai/assets/og.png">
+<meta name="twitter:image" content="https://deploynow.io/assets/og.png">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="assets/favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
@@ -40,35 +40,35 @@
       "@id": "https://encorp.ai/#org",
       "name": "encorp.ai",
       "url": "https://encorp.ai",
-      "logo": "https://deploynow.encorp.ai/assets/apple-touch-icon.png"
+      "logo": "https://deploynow.io/assets/apple-touch-icon.png"
     },
     {
       "@type": "WebSite",
-      "@id": "https://deploynow.encorp.ai/#website",
-      "url": "https://deploynow.encorp.ai/",
+      "@id": "https://deploynow.io/#website",
+      "url": "https://deploynow.io/",
       "name": "DeployNow",
       "publisher": { "@id": "https://encorp.ai/#org" },
       "inLanguage": "en"
     },
     {
       "@type": "SoftwareApplication",
-      "@id": "https://deploynow.encorp.ai/#app",
+      "@id": "https://deploynow.io/#app",
       "name": "DeployNow",
       "alternateName": "DeployNow by encorp.ai",
       "description": "Open-source, AI-first, self-hosted deploy platform for Docker machines. Deploys apps from images, Dockerfiles or compose files, manages containers, domains with SSL, encrypted secrets, monitoring, uptime checks and backups, and exposes an MCP server so AI agents such as Claude, ChatGPT and Cursor can deploy and operate apps.",
       "applicationCategory": "DeveloperApplication",
       "applicationSubCategory": "Deployment platform, PaaS, container management",
       "operatingSystem": "Linux (amd64, arm64) with Docker",
-      "url": "https://deploynow.encorp.ai/",
+      "url": "https://deploynow.io/",
       "downloadUrl": "https://github.com/encorp-io/deploynow",
-      "installUrl": "https://deploynow.encorp.ai/#start",
+      "installUrl": "https://deploynow.io/#start",
       "softwareVersion": "2.0",
       "license": "https://opensource.org/licenses/MIT",
       "isAccessibleForFree": true,
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
       "author": { "@id": "https://encorp.ai/#org" },
       "publisher": { "@id": "https://encorp.ai/#org" },
-      "image": "https://deploynow.encorp.ai/assets/og.png",
+      "image": "https://deploynow.io/assets/og.png",
       "featureList": [
         "One-command install with an interactive setup script",
         "MCP server with OAuth 2.1 for Claude, ChatGPT, Cursor and Claude Code",
@@ -264,7 +264,7 @@
             <span class="term-title">prompt</span>
             <button class="copy" type="button" data-copy="ai-prompt" aria-label="Copy the prompt">Copy</button>
           </div>
-<pre id="ai-prompt" class="prompt">Make this repository DeployNow-ready, following https://deploynow.encorp.ai/downloads/deploynow-ready.md. Add:
+<pre id="ai-prompt" class="prompt">Make this repository DeployNow-ready, following https://deploynow.io/downloads/deploynow-ready.md. Add:
 - a multi-stage production Dockerfile (non-root, listens on 0.0.0.0:$PORT, HEALTHCHECK) and a .dockerignore
 - .github/workflows/docker-publish.yml that builds linux/amd64 and linux/arm64 images on every push to main and on v* tags, and pushes them to ghcr.io/&lt;owner&gt;/&lt;repo&gt;
 - a docker-compose.yml for DeployNow: uses that image, expose instead of ports, env_file: .env, named volumes for data, healthchecks, and any database or cache the app needs
@@ -285,7 +285,7 @@ Never commit real secrets. Keep local development working.</pre>
           <div><i class="ic ic-file"></i>.env.example</div>
           <div><i class="ic ic-file"></i>DEPLOY.md</div>
         </div>
-        <div class="code-mini code-copy"><span class="p">$</span><span id="cmd-skill">mkdir -p ~/.claude/skills/deploynow-ready &amp;&amp; curl -fsSL https://deploynow.encorp.ai/downloads/deploynow-ready.md -o ~/.claude/skills/deploynow-ready/SKILL.md</span><button class="copy copy-xs" type="button" data-copy="cmd-skill" aria-label="Copy the Claude Code install command">Copy</button></div>
+        <div class="code-mini code-copy"><span class="p">$</span><span id="cmd-skill">mkdir -p ~/.claude/skills/deploynow-ready &amp;&amp; curl -fsSL https://deploynow.io/downloads/deploynow-ready.md -o ~/.claude/skills/deploynow-ready/SKILL.md</span><button class="copy copy-xs" type="button" data-copy="cmd-skill" aria-label="Copy the Claude Code install command">Copy</button></div>
         <div class="ai-links">
           <a class="btn btn-ghost btn-sm" href="downloads/deploynow-ready.zip" download><i class="ic ic-download"></i>Download for Claude apps</a>
           <a class="link" href="downloads/deploynow-ready.md">Read the skill →</a>

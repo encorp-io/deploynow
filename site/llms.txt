@@ -19,8 +19,8 @@ Key facts:
 
 ## Docs
 
-- [Website](https://deploynow.encorp.ai/): overview, AI-first workflow, features, FAQ
-- [deploynow-ready skill](https://deploynow.encorp.ai/downloads/deploynow-ready.md): instructions for AI coding agents to make a repository DeployNow-ready
+- [Website](https://deploynow.io/): overview, AI-first workflow, features, FAQ
+- [deploynow-ready skill](https://deploynow.io/downloads/deploynow-ready.md): instructions for AI coding agents to make a repository DeployNow-ready
 - [Source code](https://github.com/encorp-io/deploynow): README, docs and releases
 - [Install guide](https://github.com/encorp-io/deploynow/blob/main/docs/install.md)
 - [AI connectors (MCP)](https://github.com/encorp-io/deploynow/blob/main/docs/ai-connectors.md)
@@ -28,5 +28,5 @@ Key facts:
 
 ## Optional
 
-- [Terms of Service](https://deploynow.encorp.ai/terms.html): open source under MIT, provided as is, use at your own risk
+- [Terms of Service](https://deploynow.io/terms.html): open source under MIT, provided as is, use at your own risk
 - [encorp.ai](https://encorp.ai): the company behind DeployNow

@@ -126,7 +126,7 @@ interface PluginInfo {
   mcp?: boolean;
 }
 
-const HOMEPAGE = "https://deploynow.encorp.ai";
+const HOMEPAGE = "https://deploynow.io";
 const REPO = "https://github.com/encorp-io/deploynow";
 
 function cleanVersion(v: string): string {
