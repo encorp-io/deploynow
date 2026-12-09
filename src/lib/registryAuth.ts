@@ -238,25 +238,6 @@ async function resolveLogins(ctx: PullContext = {}): Promise<Resolved[]> {
   return out;
 }
 
-/**
- * GitHub tokens a Git fetch for this context may use, in the order to try them:
- * the Settings GitHub token, then the ghcr.io logins the app may pull with (a
- * GitHub Container Registry password is a GitHub token too). Only ever sent to
- * GitHub hosts (tokenAllowedFor); labels name the token for the log, never its value.
- */
-export async function githubTokens(ctx?: PullContext): Promise<{ label: string; token: string }[]> {
-  const out: { label: string; token: string }[] = [];
-  const settings = await prisma.settings.findUnique({ where: { id: "singleton" } });
-  const token = settings?.githubToken ? decryptSecret(settings.githubToken) : "";
-  if (token) out.push({ label: "the Settings GitHub token", token });
-  for (const r of await orderedRegistries(ctx)) {
-    if (r.host !== "ghcr.io") continue;
-    const password = decryptSecret(r.password);
-    if (password && !out.some((t) => t.token === password)) out.push({ label: `the registry login "${r.name}"`, token: password });
-  }
-  return out;
-}
-
 /** Registry credentials Docker should use to pull `image`, if we have any. */
 export async function registryAuthFor(image: string, ctx?: PullContext): Promise<AuthConfig | undefined> {
   const host = normalizeRegistryHost(parseImageRef(image).registry);

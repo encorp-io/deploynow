@@ -18,17 +18,16 @@
  * again, so a broken release isn't redeployed and rolled back every few minutes.
  * GitHub push webhooks keep working alongside this; this is the no-webhook way.
  */
-import os from "os";
 import YAML from "yaml";
 import type { Application, AutoUpdateRun, Deployment, Endpoint, Environment, Project } from "@prisma/client";
 import { prisma } from "../prisma";
 import { dockerFor } from "../endpoints";
 import { registryDigests } from "../registryDigests";
 import { isCurrent } from "../polling";
-import { appPullContext, githubTokens, registryAuthFor, type PullContext } from "../registryAuth";
+import { appPullContext, registryAuthFor } from "../registryAuth";
+import { appGitContext, diagnoseGithubAccess, gitCredentials, type GitContext } from "../gitAccounts";
 import { DeployBusyError, enqueueDeploy } from "../jobs";
-import { BRANCH_RE, explainGitAccess, fetchAttempts, gitAccessFailure, gitEnv, usableTokens, type GitFailure, type GitToken } from "../deploy/git";
-import { runCommand } from "../docker/cliBridge";
+import { BRANCH_RE, lsRemote, type Diagnose, type GitToken } from "../deploy/git";
 import { readStoredEnv, resolveEnv } from "./env";
 import { interpolate } from "../deploy/compose";
 import { ConfigError } from "./config";
@@ -194,35 +193,15 @@ export function summarize(changes: Change[]): string {
     .join("; ");
 }
 
-/** The commit a branch points to now, without cloning. Tries each token until GitHub accepts one. */
-export async function remoteBranchHead(repo: string, branch: string, tokens: string | GitToken[] = ""): Promise<string> {
+/** The commit a branch points to now, without cloning. Tries each credential until the host accepts one. */
+export async function remoteBranchHead(repo: string, branch: string, tokens: string | GitToken[] = "", opts: { diagnose?: Diagnose } = {}): Promise<string> {
   if (!BRANCH_RE.test(branch)) throw new Error("Invalid branch name");
-  const usable = usableTokens(repo, tokens || undefined);
-  // Each token, then without one (a stale token mustn't break a public repository)
-  const attempts = fetchAttempts(usable);
-  const tried: string[] = [];
-  let tokenFailure: GitFailure | null = null;
-  let lines: string[] = [];
-  for (let i = 0; i < attempts.length; i++) {
-    const t = attempts[i];
-    lines = [];
-    const failed = await runCommand("git", ["ls-remote", "--heads", "--", repo, `refs/heads/${branch}`], {
-      cwd: os.tmpdir(),
-      env: gitEnv(repo, t?.token),
-      onOutput: (l) => lines.push(l),
-      timeoutMs: 60_000,
-    }).then(
-      () => null,
-      (err: Error) => err,
-    );
-    if (!failed) break;
-    if (t) tried.push(t.label);
-    const failure = gitAccessFailure(lines);
-    if (t && failure) tokenFailure = failure;
-    if (failure && i < attempts.length - 1) continue;
-    if (failure) throw new Error(`Couldn't read ${branch} from the repository. ${explainGitAccess(tokenFailure ?? failure, repo, tried)}`);
-    const why = lines.filter((l) => !/^[0-9a-f]{40}\s/.test(l)).slice(-1)[0] || failed.message;
-    throw new Error(`Couldn't read ${branch} from the repository: ${why}`);
+  let lines: string[];
+  try {
+    lines = await lsRemote(repo, { flags: ["--heads"], refs: [`refs/heads/${branch}`] }, tokens, opts);
+  } catch (err) {
+    const msg = (err as Error).message;
+    throw new Error(/refused|didn't accept|doesn't exist for|no Git account/.test(msg) ? `Couldn't read ${branch} from the repository. ${msg}` : `Couldn't read ${branch} from the repository: ${msg}`);
   }
   const hit = lines.map((l) => l.split(/\s+/)).find((p) => p[1] === `refs/heads/${branch}` && /^[0-9a-f]{40}$/.test(p[0]));
   if (!hit) throw new Error(`The branch ${branch} isn't in the repository`);
@@ -232,12 +211,12 @@ export async function remoteBranchHead(repo: string, branch: string, tokens: str
 export type CheckApp = Application & { endpoint: Endpoint; environment: Environment & { project: Project } };
 
 export interface Finder {
-  branchHead: (repo: string, branch: string, pull?: PullContext) => Promise<string>;
+  branchHead: (repo: string, branch: string, git?: GitContext) => Promise<string>;
   digests: (image: string, opts: { arch?: string; auth?: { username: string; password: string } }) => Promise<{ config: string; manifest: string } | null>;
 }
 
 const defaultFinder: Finder = {
-  branchHead: async (repo, branch, pull) => remoteBranchHead(repo, branch, await githubTokens(pull)),
+  branchHead: async (repo, branch, git) => remoteBranchHead(repo, branch, await gitCredentials(repo, git), { diagnose: diagnoseGithubAccess }),
   digests: (image, opts) => registryDigests(image, opts),
 };
 
@@ -271,7 +250,7 @@ export async function findChanges(app: CheckApp, current: Deployment, finder: Fi
   const isCompose = app.sourceType === "compose" || app.sourceType === "git-compose";
 
   if (isGit) {
-    const head = await finder.branchHead(app.gitRepo, app.gitBranch, pullCtx);
+    const head = await finder.branchHead(app.gitRepo, app.gitBranch, appGitContext(app));
     if (current.commitSha && head !== current.commitSha) changes.push({ kind: "commit", name: app.gitBranch, from: current.commitSha, to: head });
   }
 

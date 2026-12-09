@@ -3,7 +3,8 @@
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { clsx } from "clsx";
-import { Bell, Boxes, CheckCircle, AlertCircle, Globe, KeyRound, Loader2, RefreshCw, Server, ShieldCheck, Wifi } from "lucide-react";
+import { Bell, Boxes, CheckCircle, AlertCircle, GitBranch, Globe, KeyRound, Loader2, RefreshCw, Server, ShieldCheck, Wifi } from "lucide-react";
+import { SharedGitAccounts } from "@/components/GitAccounts";
 import { NotificationSettings, VaultSettings } from "@/components/IntegrationSettings";
 import { RegistrySettings, SsoSettings } from "@/components/AccessSettings";
 import { PlatformDomainSettings } from "@/components/PlatformDomainSettings";
@@ -38,6 +39,7 @@ const SECTIONS = [
   { id: "alerts", label: "Alerts and notifications", icon: Bell },
   { id: "updates", label: "Updates and health", icon: RefreshCw },
   { id: "registries", label: "Registries", icon: Boxes },
+  { id: "git", label: "Git accounts", icon: GitBranch },
   { id: "agents", label: "Agents", icon: Server },
   { id: "vault", label: "Secrets vault", icon: KeyRound },
 ] as const;
@@ -328,7 +330,7 @@ function SettingsContent() {
               <RegistrySettings />
               <FormCard
                 title="GitHub Container Registry (instance-wide)"
-                description="A GitHub token used to pull and check private ghcr.io images when no other registry login matches."
+                description="A GitHub token used to pull and check private ghcr.io images when no other registry login matches. Git apps on GitHub try it last, after their Git accounts; for private repositories, add a Git account instead."
                 dirty={changed(["githubUser", "githubToken"])}
                 saving={saving === "github"}
                 onSave={() => saveKeys("github", ["githubUser", "githubToken"], "GitHub token")}
@@ -353,6 +355,8 @@ function SettingsContent() {
               </FormCard>
             </>
           )}
+
+          {section === "git" && <SharedGitAccounts />}
 
           {section === "agents" && (
             <FormCard

@@ -40,7 +40,8 @@ left alone. Images written as `${VAR}` are resolved with the app's environment v
 Image digests are looked up on GHCR, Docker Hub and any other registry that speaks the
 Docker Registry v2 API (Quay, lscr.io, GitLab, a self-hosted registry), with the same
 registry login the deployment pulls with. Commits are read with `git ls-remote`, using the
-GitHub token from Settings for private repositories.
+app's Git account (or the project's, the shared one, then the GitHub token from Settings)
+for private repositories.
 
 When something new is found, DeployNow deploys it through the normal pipeline: the
 deployment shows up in the Deployments tab with the trigger `auto-update`, with the full log.

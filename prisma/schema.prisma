@@ -34,6 +34,7 @@ model User {
   passkeys      Passkey[]
   identities    UserIdentity[]
   registries    Registry[]
+  gitAccounts   GitAccount[]
   oauthGrants   OAuthGrant[]
 }
 
@@ -296,6 +297,7 @@ model Project {
   updatedAt    DateTime      @updatedAt
   environments Environment[]
   registries   Registry[]
+  gitAccounts  GitAccount[]
 }
 
 model Environment {
@@ -349,6 +351,7 @@ model Application {
   buildEndpointId     String? // build on this endpoint instead of the target
   registryId          String? // push the built image here; the target pulls it
   pullRegistryId      String? // registry login to pull with; unset = the project's or the shared login for the image's host
+  gitAccountId        String? // Git account to fetch the repository with; unset = the project's or the shared account for the repository's host
   // Auto-update: check on a schedule and redeploy when the branch has a new commit or an image
   // (the app's image, or one in its compose file) has a new digest. See lib/apps/autoUpdate.ts
   autoUpdate          Boolean     @default(false)
@@ -993,4 +996,33 @@ model AgentRequest {
   @@index([applicationId, status])
   @@index([projectId, createdAt])
   @@index([connection, createdAt])
+}
+
+// Git accounts: credentials for fetching private repositories, kept apart from
+// registry logins (a GHCR token rarely has repository access, and the other way
+// round). Personal accounts are used only when picked on an app (gitAccountId);
+// otherwise the project's shared account for the repository's host, then an
+// instance-wide one, then the Settings GitHub token. A token is only sent to its
+// account's own host.
+model GitAccount {
+  id              String    @id @default(cuid())
+  name            String // unique per owner (checked in code)
+  host            String // github.com, gitlab.com, git.example.com
+  username        String    @default("x-access-token")
+  token           String // encrypted
+  ownerType       String    @default("shared") // shared, personal
+  userId          String? // personal: the owner
+  user            User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projectId       String? // shared: only this project's apps may use it
+  project         Project?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy       String    @default("")
+  lastTestAt      DateTime?
+  lastTestOk      Boolean?
+  lastTestMessage String    @default("")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([host])
+  @@index([userId])
+  @@index([projectId])
 }

@@ -92,6 +92,7 @@ export async function handlePullRequest(parent: Application, ev: PullRequestEven
         buildEndpointId: parent.buildEndpointId,
         registryId: parent.registryId,
         pullRegistryId: parent.pullRegistryId,
+        gitAccountId: parent.gitAccountId,
         previewOfId: parent.id,
         prNumber: n,
         webhookSecret: encryptSecret(crypto.randomBytes(24).toString("hex")),

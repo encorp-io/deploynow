@@ -39,6 +39,8 @@ import { canPlaceOn, hostClaimError, PLACE_DENIED } from "../apps/placement";
 import { looksSecret } from "../apps/dotenv";
 import { parseVaultRef } from "../vault";
 import { canUseRegistry, normalizeRegistryHost, visibleRegistries } from "../registryAuth";
+import { appGitContext, diagnoseGithubAccess, gitCredentials, visibleGitAccounts } from "../gitAccounts";
+import { remoteBranchHead } from "../apps/autoUpdate";
 import { addProjectToGrant } from "../oauth/server";
 import { checkSource, parseSourceInfo, type SourceCheckResult, type SourceInfo } from "../agent/sourceCheck";
 import { appReadiness, sourceInfoFor } from "../agent/readiness";
@@ -452,7 +454,7 @@ export const AGENT_TOOLS: Tool[] = [
       const mem = lowMemoryWarning(endpoint);
       if (mem) warnings.push(mem);
 
-      const check = await checkSource({ ...input, pull: { projectId: env.projectId, pullRegistryId: pullRegistryId ?? null } });
+      const check = await checkSource({ ...input, pull: { projectId: env.projectId, pullRegistryId: pullRegistryId ?? null }, git: { projectId: env.projectId } });
       warnings.push(...check.warnings);
       const summary = { ...sourceSummary(check.info), warnings };
       if (a.dry_run === true) {
@@ -545,7 +547,7 @@ export const AGENT_TOOLS: Tool[] = [
           toolError(err);
         }
         const pullRegistryId = "pullRegistryId" in body ? (body.pullRegistryId as string | null) : app.pullRegistryId;
-        check = await checkSource({ ...merged, pull: { projectId: app.environment.projectId, pullRegistryId, pushRegistryId: app.registryId } });
+        check = await checkSource({ ...merged, pull: { projectId: app.environment.projectId, pullRegistryId, pushRegistryId: app.registryId }, git: { projectId: app.environment.projectId, gitAccountId: app.gitAccountId } });
       }
       if (a.dry_run === true) {
         return { dryRun: true, valid: check ? check.ok : true, wouldChange: Object.keys(body), ...(check ? { errors: check.errors, violations: check.violations, warnings: check.warnings, ...sourceSummary(check.info) } : {}) };
@@ -753,6 +755,44 @@ export const AGENT_TOOLS: Tool[] = [
       return rows
         .filter((r) => !user.projectScope || !r.projectId || user.projectScope.includes(r.projectId))
         .map((r) => ({ id: r.id, name: r.name, registry: r.host, username: r.username, scope: r.ownerType, projectId: r.projectId, lastTestAt: r.lastTestAt, lastTestOk: r.lastTestOk }));
+    },
+  },
+  {
+    name: "list_git_accounts",
+    title: "List Git accounts",
+    description: "Git accounts (tokens for private repositories) a Git app could fetch with: yours (personal) and shared ones. Tokens are never included. Separate from registry logins.",
+    minRole: "viewer",
+    readOnly: true,
+    inputSchema: obj({ projectId: S("Only accounts an app in this project may use (optional)") }),
+    run: async (a, ctx) => {
+      const user = caller(ctx);
+      const projectId = str(a, "projectId", false);
+      if (projectId) await loadProject(ctx, projectId, "project.view");
+      const rows = await visibleGitAccounts(user, projectId ? { projectId } : {});
+      return rows
+        .filter((r) => !user.projectScope || !r.projectId || user.projectScope.includes(r.projectId))
+        .map((r) => ({ id: r.id, name: r.name, host: r.host, username: r.username, scope: r.ownerType, projectId: r.projectId, lastTestAt: r.lastTestAt, lastTestOk: r.lastTestOk, lastTestMessage: r.lastTestMessage }));
+    },
+  },
+  {
+    name: "check_git_access",
+    title: "Check access to an app's repository",
+    description:
+      "Can DeployNow read a Git app's repository and branch? Tries the Git accounts a deploy would, in order, and says which worked, or why the host refused them (for GitHub: token type, scopes, SSO, organization policy). Deploys nothing.",
+    minRole: "operator",
+    readOnly: true,
+    inputSchema: obj({ appId }, ["appId"]),
+    run: async (a, ctx) => {
+      const app = await loadApp(ctx, str(a, "appId"), "app.manage");
+      if (app.sourceType !== "git-dockerfile" && app.sourceType !== "git-compose") throw new ToolError("This app doesn't deploy from a Git repository");
+      const tokens = await gitCredentials(app.gitRepo, appGitContext(app));
+      const branch = app.gitBranch || "main";
+      try {
+        const sha = await remoteBranchHead(app.gitRepo, branch, tokens, { diagnose: diagnoseGithubAccess });
+        return { ok: true, message: `Can read ${branch} (${sha.slice(0, 12)})`, tried: tokens.map((t) => t.label) };
+      } catch (err) {
+        return { ok: false, message: (err as Error).message, tried: tokens.map((t) => t.label) };
+      }
     },
   },
   {

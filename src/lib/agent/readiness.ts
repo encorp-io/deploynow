@@ -9,6 +9,7 @@ import type { Application, Domain, Endpoint, Environment } from "@prisma/client"
 import { prisma } from "../prisma";
 import { readStoredEnv } from "../apps/env";
 import { appPullContext } from "../registryAuth";
+import { appGitContext } from "../gitAccounts";
 import { checkSource, defaultDeps, parseSourceInfo, sourceKey, type CheckDeps, type SourceInfo } from "./sourceCheck";
 import { defaultDomainDeps, domainState, type DomainDeps } from "./domainCheck";
 import { parseJson, type SecretKey } from "./requests";
@@ -44,10 +45,10 @@ export async function sourceInfoFor(app: ReadyApp, deps: CheckDeps = defaultDeps
   const stored = parseSourceInfo(app.sourceCheck);
   if (stored && stored.sourceKey === sourceKey(input)) {
     const git = app.sourceType === "git-compose" || app.sourceType === "git-dockerfile";
-    const head = git ? await deps.branchHead(app.gitRepo, app.gitBranch || "main", appPullContext(app)).catch(() => null) : null;
+    const head = git ? await deps.branchHead(app.gitRepo, app.gitBranch || "main", appGitContext(app)).catch(() => null) : null;
     if (!git || !head || head === stored.revision) return { info: stored, errors: [], violations: [] };
   }
-  const res = await checkSource({ ...input, pull: appPullContext(app) }, deps);
+  const res = await checkSource({ ...input, pull: appPullContext(app), git: appGitContext(app) }, deps);
   if (res.ok) await prisma.application.update({ where: { id: app.id }, data: { sourceCheck: JSON.stringify(res.info) } });
   return { info: res.info, errors: res.errors, violations: res.violations };
 }
@@ -58,7 +59,8 @@ export async function appReadiness(app: ReadyApp, deps: { source?: CheckDeps; do
   const sourceDeps = deps.source ?? defaultDeps;
 
   const { info, errors, violations } = await sourceInfoFor(app, sourceDeps);
-  for (const e of errors) missing.push({ kind: /registry|pull|image/i.test(e) ? "registry" : "source", detail: e });
+  // Repository errors are "source" even when they mention a login; registry ones are about images
+  for (const e of errors) missing.push({ kind: !/repository/i.test(e) && /registry|pull|image/i.test(e) ? "registry" : "source", detail: e });
   for (const v of violations) missing.push({ kind: "source", detail: `Compose policy (${v.rule}): ${v.message}` });
 
   // Variables: what the app expects (.env.example, ${VAR} without a default) against what is set

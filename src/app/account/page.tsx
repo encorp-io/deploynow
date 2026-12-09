@@ -7,6 +7,7 @@ import { useApi, useRefreshAccount } from "@/components/AppShell";
 import { Badge, Button, Card, ErrorText, Field, Input, PageHeader, timeAgo, PageSkeleton } from "@/components/ui";
 import { ApiTokensCard, ConnectedAppsCard, PasskeysCard } from "@/components/AccountSecurity";
 import { PersonalRegistryLogins } from "@/components/RegistryLogins";
+import { PersonalGitAccounts } from "@/components/GitAccounts";
 
 interface Account {
   email: string;
@@ -241,6 +242,7 @@ function AccountPage() {
       {!account.mfaSetupRequired && <ConnectedAppsCard />}
       {!account.mfaSetupRequired && <ApiTokensCard role={account.role} />}
       {!account.mfaSetupRequired && <PersonalRegistryLogins />}
+      {!account.mfaSetupRequired && <PersonalGitAccounts />}
 
       <Card className="p-6">
         <h2 className="font-semibold text-text-primary mb-4">Password</h2>

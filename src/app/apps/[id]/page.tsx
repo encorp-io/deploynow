@@ -12,6 +12,7 @@ import { useConfirm, useToast } from "@/components/feedback";
 import { AppBuildSettings } from "@/components/AppBuildSettings";
 import { AppAutoUpdate, type AutoUpdateValue } from "@/components/AppAutoUpdate";
 import { AppRegistryLogin } from "@/components/RegistryLogins";
+import { AppGitAccount } from "@/components/GitAccounts";
 import { AppUpdates, type AppUpdatesValue, type TagUpdate } from "@/components/AppUpdates";
 import ContainerLogs from "@/components/ContainerLogs";
 import ResourceHistory from "@/components/ResourceHistory";
@@ -51,6 +52,7 @@ interface AppView extends Omit<AppFormValue, "endpointId">, AutoUpdateValue, App
   buildEndpointId: string | null;
   registryId: string | null;
   pullRegistryId: string | null;
+  gitAccountId: string | null;
   previewsEnabled: boolean;
   previewDomain: string;
   previewOfId: string | null;
@@ -654,6 +656,8 @@ export default function AppPage({ params }: { params: Promise<{ id: string }> })
               }}
             />
           )}
+
+          {app.can.manage && (app.sourceType === "git-dockerfile" || app.sourceType === "git-compose") && <AppGitAccount app={app} onSave={save} busy={busy === "save"} />}
 
           {app.can.manage && (app.sourceType !== "image" || !!app.image) && <AppRegistryLogin app={app} onSave={save} busy={busy === "save"} />}
 

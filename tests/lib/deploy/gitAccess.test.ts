@@ -23,7 +23,20 @@ describe("git access errors", () => {
     expect(msg).toMatch(/acme\/app/);
   });
   it("says when no token is set", () => {
-    expect(explainGitAccess("unauthenticated", "https://github.com/acme/app", [])).toMatch(/no GitHub token is set/);
+    expect(explainGitAccess("unauthenticated", "https://github.com/acme/app", [])).toMatch(/no Git account for github\.com/);
+  });
+  it("uses GitHub's API answer instead of the general advice when there is one", () => {
+    const msg = explainGitAccess("denied", "https://github.com/acme/app", ["the Settings GitHub token"], ["The Settings GitHub token is a classic token (scopes: read:packages): it lacks the repo scope."]);
+    expect(msg).toMatch(/lacks the repo scope/);
+    expect(msg).not.toMatch(/Contents: Read-only/);
+  });
+  it("keeps Git-account advice general on other hosts", () => {
+    expect(explainGitAccess("denied", "https://gitlab.com/acme/app", ['the Git account "Lab"'])).toMatch(/gitlab\.com refused the Git account "Lab"/);
+  });
+  it("sends a Git account only to its host", () => {
+    const acct = { label: "a", token: "t", host: "gitlab.com", username: "oauth2" };
+    expect(usableTokens("https://gitlab.com/o/r", [acct])).toHaveLength(1);
+    expect(usableTokens("https://github.com/o/r", [acct])).toHaveLength(0);
   });
   it("keeps tokens to GitHub hosts, each once", () => {
     expect(usableTokens("https://github.com/o/r", "t1")).toEqual([{ label: "the Settings GitHub token", token: "t1" }]);
@@ -134,7 +147,7 @@ describe("fetching with several tokens", () => {
     });
     expect(res.message).toBe("first");
     expect(fs.existsSync(path.join(dir, "docker-compose.yml"))).toBe(true);
-    expect(log.join("\n")).toMatch(/GitHub refused the Settings GitHub token; trying the registry login "ghcr"/);
+    expect(log.join("\n")).toMatch(/refused the Settings GitHub token; trying the registry login "ghcr"/);
     expect(log.join("\n")).not.toMatch(/BAD|GOOD/);
   });
 
