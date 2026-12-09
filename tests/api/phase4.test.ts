@@ -63,7 +63,7 @@ let endpointId = "";
 let builderId = "";
 
 beforeAll(async () => {
-  execSync("npx prisma db push --skip-generate", { env: { ...process.env }, stdio: "ignore" });
+  execSync("npx prisma db push", { env: { ...process.env }, stdio: "ignore" });
   endpointId = (await prisma.endpoint.create({ data: { name: "edge", type: "socket", host: "/x.sock", proxyMode: "managed" } })).id;
   builderId = (await prisma.endpoint.create({ data: { name: "builder", type: "socket", host: "/b.sock" } })).id;
   await prisma.user.create({ data: { id: ME, email: "me@test.local", name: "Me", password: "x", role: "admin" } });

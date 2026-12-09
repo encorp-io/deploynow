@@ -29,7 +29,7 @@ async function until(fn: () => Promise<boolean>, ms = 5000) {
 }
 
 beforeAll(async () => {
-  execSync("npx prisma db push --skip-generate", { env: { ...process.env }, stdio: "ignore" });
+  execSync("npx prisma db push", { env: { ...process.env }, stdio: "ignore" });
   const ep = await prisma.endpoint.create({ data: { name: "e", type: "socket", host: "/x" } });
   const pr = await prisma.project.create({ data: { name: "P", slug: "p", environments: { create: { name: "production", slug: "production" } } }, include: { environments: true } });
   const mk = (slug: string) => prisma.application.create({ data: { name: slug, slug, sourceType: "image", image: "x", environment: { connect: { id: pr.environments[0].id } }, endpoint: { connect: { id: ep.id } } } });

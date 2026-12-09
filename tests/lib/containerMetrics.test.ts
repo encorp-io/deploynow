@@ -39,7 +39,7 @@ function raw(over: Partial<cm.RawSample> & { at: number }): cm.RawSample {
 }
 
 beforeAll(async () => {
-  execSync("npx prisma db push --skip-generate", { env: { ...process.env }, stdio: "ignore" });
+  execSync("npx prisma db push", { env: { ...process.env }, stdio: "ignore" });
   endpointId = (await prisma.endpoint.create({ data: { name: "host-a", type: "socket", host: "/x.sock", status: "online" } })).id;
   const project = await prisma.project.create({ data: { name: "Shop", slug: "shop" } });
   const env = await prisma.environment.create({ data: { projectId: project.id, name: "production", slug: "production" } });

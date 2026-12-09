@@ -99,7 +99,7 @@ describe.skipIf(!ready)("backups (real Docker, restic, S3 and Postgres)", () => 
     process.env.DATABASE_URL = `file:${path.join(dir, "it.db")}`;
     process.env.DEPLOYNOW_DATA_DIR = dir;
     process.env.BACKUP_ALLOW_HTTP = "1";
-    execSync("npx prisma db push --skip-generate", { env: { ...process.env }, stdio: "ignore" });
+    execSync("npx prisma db push", { env: { ...process.env }, stdio: "ignore" });
     const Docker = (await import("dockerode")).default;
     docker = new Docker({ socketPath: SOCKET });
     await Promise.all([pull(PG_IMAGE), pull(BUSYBOX), pull(RESTIC)]);

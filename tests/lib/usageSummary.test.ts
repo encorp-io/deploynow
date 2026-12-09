@@ -49,7 +49,7 @@ async function run(endpoint: string, o: { id: string; name: string; app?: string
 }
 
 beforeAll(async () => {
-  execSync("npx prisma db push --skip-generate", { env: { ...process.env }, stdio: "ignore" });
+  execSync("npx prisma db push", { env: { ...process.env }, stdio: "ignore" });
   endpointId = (await prisma.endpoint.create({ data: { name: "host-a", type: "socket", host: "/x.sock", status: "online", containers: 4, hostMetrics: JSON.stringify({ cpus: 4, load1: 2, load5: 1, memTotal: 8000, memAvailable: 2000, diskPath: "/", diskTotal: 100, diskFree: 40 }), hostMetricsAt: new Date() } })).id;
   otherEndpointId = (await prisma.endpoint.create({ data: { name: "host-b", type: "agent", host: "", status: "offline" } })).id;
   const project = await prisma.project.create({ data: { name: "Shop", slug: "shop" } });

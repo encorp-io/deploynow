@@ -50,7 +50,7 @@ const json = async (r: Response) => ({ status: r.status, body: await r.json() })
 let endpointId = "";
 
 beforeAll(async () => {
-  execSync("npx prisma db push --skip-generate", { env: { ...process.env }, stdio: "ignore" });
+  execSync("npx prisma db push", { env: { ...process.env }, stdio: "ignore" });
   endpointId = (await prisma.endpoint.create({ data: { name: "prod-1", type: "socket", host: "/var/run/docker.sock", status: "online" } })).id;
 }, 60_000);
 afterAll(async () => {

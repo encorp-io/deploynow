@@ -34,7 +34,7 @@ let keys: ReturnType<typeof createLocalJWKSet>;
 let privateKey: CryptoKey;
 
 beforeAll(async () => {
-  execSync("npx prisma db push --skip-generate", { env: { ...process.env }, stdio: "ignore" });
+  execSync("npx prisma db push", { env: { ...process.env }, stdio: "ignore" });
   const kp = await generateKeyPair("RS256");
   privateKey = kp.privateKey as CryptoKey;
   const jwk = { ...(await exportJWK(kp.publicKey)), kid: "k1", alg: "RS256" };

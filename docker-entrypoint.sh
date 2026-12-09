@@ -18,9 +18,9 @@ DATABASE_URL="${DATABASE_URL:-file:/data/deployer.db}" node prisma/migrate.cjs
 echo "[deployer] Checking for initial admin user..."
 DATABASE_URL="${DATABASE_URL:-file:/data/deployer.db}" \
   node -e "
-const { PrismaClient } = require('@prisma/client');
+const { createPrismaClient } = require('./prisma/client.cjs');
 const bcrypt = require('bcryptjs');
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 async function seed() {
   const count = await prisma.user.count();
