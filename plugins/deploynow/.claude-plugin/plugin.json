@@ -1,6 +1,6 @@
 {
   "name": "deploynow",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Prepare any repository for DeployNow (Dockerfile, CI image, compose, .env.example, health check) and deploy it from your AI assistant.",
   "author": {
     "name": "encorp.ai",

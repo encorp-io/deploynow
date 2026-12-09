@@ -8,6 +8,12 @@ versions fix bugs. Every version upgrades the database by itself.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-09
+
+Private repositories on GitHub, GitLab, Bitbucket or your own Git server now deploy with
+their own Git accounts, kept apart from registry logins, and **Check access** says which
+account can read a repository or exactly why GitHub refused it.
+
 ### Added
 
 - **Git accounts**, separate from registry logins: tokens for private repositories on GitHub, GitLab, Bitbucket or your own Git server. Shared ones under Settings → Git accounts (optionally for one project), your own under Account → My Git accounts, and a picker on each Git app. A token is only sent to its own host. `ghcr.io` registry logins are no longer used for Git.
@@ -16,6 +22,14 @@ versions fix bugs. Every version upgrades the database by itself.
 ### Fixed
 
 - A Git deploy that GitHub refuses with `403 Write access to repository not granted` now says which tokens were tried and why each was refused, and tries without a token last, so a stale token can't break a public repository.
+
+### Upgrading
+- No manual steps. Update from Settings → Updates, or set `DEPLOYNOW_TAG=1.4.0` and run
+  `docker compose pull && docker compose up -d`. The database upgrades itself on start
+  (a new table for Git accounts).
+- Git apps that deploy today keep working: the GitHub token in **Settings → GitHub** is
+  still used for github.com, after any Git accounts. For other Git hosts, or to give
+  one project its own token, add a Git account and press **Check access** on the app.
 
 ## [1.3.0] - 2026-12-09
 
@@ -338,7 +352,8 @@ Dokploy. It is the successor of Encorp Deployer, rebuilt as a standalone product
 - From Encorp Deployer 1.x: see [docs/upgrading.md](docs/upgrading.md#from-encorp-deployer-1x).
 - Image tags changed: `latest` is now the newest stable release and `edge` follows `main`.
 
-[Unreleased]: https://github.com/encorp-io/deploynow/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/encorp-io/deploynow/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/encorp-io/deploynow/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/encorp-io/deploynow/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/encorp-io/deploynow/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/encorp-io/deploynow/compare/v1.0.0...v1.1.0
