@@ -25,6 +25,11 @@ listed under 1.4.0.
 - CI now also checks arm64 on real arm64 hardware before every merge and release: install,
   the start-up migrations, and building and starting the image until it reports healthy.
 
+### Changed
+
+- The website moved to [deploynow.io](https://deploynow.io); the Claude and Codex plugins
+  link there.
+
 ### Upgrading
 
 - No manual steps. Update from Settings → Updates, or set `DEPLOYNOW_TAG=1.4.1` and run
