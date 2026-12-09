@@ -8,6 +8,29 @@ versions fix bugs. Every version upgrades the database by itself.
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-09
+
+Publishes the 1.4.0 changes as Docker images. The 1.4.0 release build failed before it
+pushed the server image, so `1.4.0` was never available to pull; 1.4.1 contains everything
+listed under 1.4.0.
+
+### Fixed
+
+- The release build of the server image for arm64 failed in `prisma generate` with schema
+  errors that aren't in the schema ("The following fields do not exist in this model"). The
+  arm64 image is built under emulation (QEMU), where V8's optimizing WebAssembly compiler
+  produces wrong code for Prisma 7's schema parser. The image build now runs the Prisma CLI
+  with V8's baseline WebAssembly compiler only (`--liftoff-only`), which is correct on every
+  platform. The image that runs is unchanged.
+- CI now also checks arm64 on real arm64 hardware before every merge and release: install,
+  the start-up migrations, and building and starting the image until it reports healthy.
+
+### Upgrading
+
+- No manual steps. Update from Settings → Updates, or set `DEPLOYNOW_TAG=1.4.1` and run
+  `docker compose pull && docker compose up -d`. Coming from 1.3.0, the 1.4.0 notes below
+  apply (a new table for Git accounts, added on start).
+
 ## [1.4.0] - 2026-12-09
 
 Private repositories on GitHub, GitLab, Bitbucket or your own Git server now deploy with
@@ -369,7 +392,8 @@ Dokploy. It is the successor of Encorp Deployer, rebuilt as a standalone product
 - From Encorp Deployer 1.x: see [docs/upgrading.md](docs/upgrading.md#from-encorp-deployer-1x).
 - Image tags changed: `latest` is now the newest stable release and `edge` follows `main`.
 
-[Unreleased]: https://github.com/encorp-io/deploynow/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/encorp-io/deploynow/compare/v1.4.1...HEAD
+[1.4.1]: https://github.com/encorp-io/deploynow/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/encorp-io/deploynow/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/encorp-io/deploynow/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/encorp-io/deploynow/compare/v1.1.0...v1.2.0

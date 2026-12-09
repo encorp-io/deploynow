@@ -115,3 +115,46 @@ jobs:
 
       - name: Next.js build
         run: npx next build
+
+  # Release images are built for arm64 too (under QEMU, see docker-publish.yml). This runs on
+  # real arm64 hardware: npm install with `prisma generate`, the start-up migrations, and the
+  # image itself, which must build and report healthy.
+  arm64:
+    name: arm64 (native)
+    runs-on: ubuntu-24.04-arm
+    needs: typecheck
+    env:
+      DATABASE_URL: file:/tmp/arm64.db
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Migrate a new database the way the image does at start
+        run: node prisma/migrate.cjs
+
+      - name: Build the image
+        run: docker build -t deploynow:arm64-check .
+
+      - name: Start the image and wait until it is healthy
+        run: |
+          docker run -d --name deploynow \
+            -e AUTH_SECRET=ci-arm64-check-secret-not-used-elsewhere-32 \
+            -e ADMIN_PASSWORD=ci-arm64-check-password \
+            deploynow:arm64-check
+          for i in $(seq 1 60); do
+            state=$(docker inspect -f '{{.State.Status}} {{.State.Health.Status}}' deploynow)
+            echo "$state"
+            case "$state" in
+              "running healthy") docker logs deploynow; exit 0 ;;
+              running*) sleep 5 ;;
+              *) break ;;
+            esac
+          done
+          docker logs deploynow
+          exit 1
