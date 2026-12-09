@@ -68,7 +68,7 @@ describe.skipIf(!up)("compose auto-update with rollback (real Docker)", () => {
     }
     process.env.DATABASE_URL = `file:${path.join(dir, "it.db")}`;
     process.env.DEPLOYNOW_DATA_DIR = dir;
-    execSync("npx prisma db push --skip-generate", { env: { ...process.env }, stdio: "ignore" });
+    execSync("npx prisma db push", { env: { ...process.env }, stdio: "ignore" });
     ({ prisma } = await import("@/lib/prisma"));
     ({ runDeployment, teardownApplication } = await import("@/lib/deploy/runner"));
     au = await import("@/lib/apps/autoUpdate");

@@ -38,7 +38,7 @@ const p = (id: string) => ({ params: Promise.resolve({ id }) });
 const json = async (r: Response) => ({ status: r.status, body: await r.json() });
 
 beforeAll(() => {
-  execSync("npx prisma db push --skip-generate", { env: { ...process.env }, stdio: "ignore" });
+  execSync("npx prisma db push", { env: { ...process.env }, stdio: "ignore" });
 }, 60_000);
 afterAll(async () => {
   await prisma.$disconnect();

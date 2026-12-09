@@ -41,7 +41,7 @@ jobs:
           DATABASE_URL: file:/tmp/migrations-check.db
         run: |
           npx prisma migrate deploy
-          npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+          npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
 
   test:
     name: Test

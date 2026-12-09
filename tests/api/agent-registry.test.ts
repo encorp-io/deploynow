@@ -25,7 +25,7 @@ const req = (body: unknown) => new Request("https://localhost:9444/x", { method:
 const p = (id: string) => ({ params: Promise.resolve({ id }) });
 
 beforeAll(async () => {
-  execSync("npx prisma db push --skip-generate", { env: { ...process.env }, stdio: "ignore" });
+  execSync("npx prisma db push", { env: { ...process.env }, stdio: "ignore" });
 }, 60_000);
 afterAll(async () => {
   await prisma.$disconnect();

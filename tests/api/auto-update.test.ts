@@ -64,7 +64,7 @@ async function finishDeployment(id: string, status: "success" | "failed", extra:
 }
 
 beforeAll(async () => {
-  execSync("npx prisma db push --skip-generate", { env: { ...process.env }, stdio: "ignore" });
+  execSync("npx prisma db push", { env: { ...process.env }, stdio: "ignore" });
   endpointId = (await prisma.endpoint.create({ data: { name: "local", type: "socket", host: "/var/run/docker.sock" } })).id;
   const project = await prisma.project.create({ data: { name: "Shop", slug: "shop" } });
   envId = (await prisma.environment.create({ data: { projectId: project.id, name: "production", slug: "production" } })).id;

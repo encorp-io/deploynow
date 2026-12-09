@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import bcrypt from "bcryptjs";
 import { readFileSync } from "fs";
 import { resolve } from "path";
@@ -23,7 +24,10 @@ try {
   // .env not found — rely on actual environment variables
 }
 
-const prisma = new PrismaClient();
+// Same client as src/lib/prisma.ts: SQLite through better-sqlite3, dates in Unix milliseconds
+const prisma = new PrismaClient({
+  adapter: new PrismaBetterSqlite3({ url: process.env.DATABASE_URL || "file:/data/deployer.db" }, { timestampFormat: "unixepoch-ms" }),
+});
 
 async function main() {
   const adminEmail = (process.env.ADMIN_EMAIL || "admin@example.com").toLowerCase().trim();

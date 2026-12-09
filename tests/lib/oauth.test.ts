@@ -40,7 +40,7 @@ let admin: { id: string; role: string; email: string };
 let viewer: { id: string; role: string; email: string };
 
 beforeAll(async () => {
-  execSync("npx prisma db push --skip-generate", { env: { ...process.env }, stdio: "ignore" });
+  execSync("npx prisma db push", { env: { ...process.env }, stdio: "ignore" });
   admin = await prisma.user.create({ data: { email: "root@acme.com", name: "Root", password: "x", role: "admin" } });
   viewer = await prisma.user.create({ data: { email: "view@acme.com", name: "View", password: "x", role: "viewer" } });
 }, 60_000);

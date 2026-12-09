@@ -44,7 +44,7 @@ let builderId = "";
 let regId = "";
 
 beforeAll(async () => {
-  execSync("npx prisma db push --skip-generate", { env: { ...process.env }, stdio: "ignore" });
+  execSync("npx prisma db push", { env: { ...process.env }, stdio: "ignore" });
   localId = (await prisma.endpoint.create({ data: { name: "local", type: "socket", host: "/var/run/docker.sock" } })).id;
   edgeId = (await prisma.endpoint.create({ data: { name: "edge", type: "socket", host: "/x.sock", proxyMode: "managed" } })).id;
   builderId = (await prisma.endpoint.create({ data: { name: "builder", type: "socket", host: "/b.sock" } })).id;

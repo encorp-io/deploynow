@@ -65,7 +65,7 @@ describe.skipIf(!ready)("agent (real hub, Go agent and Docker)", () => {
   beforeAll(async () => {
     process.env.DATABASE_URL = `file:${path.join(dir, "it.db")}`;
     process.env.DEPLOYNOW_DATA_DIR = dir;
-    execSync("npx prisma db push --skip-generate", { env: { ...process.env }, stdio: "ignore" });
+    execSync("npx prisma db push", { env: { ...process.env }, stdio: "ignore" });
     agentBin = path.join(dir, "deploynow-agent");
     execSync(`go build -o ${agentBin} ./cmd/deploynow-agent`, { cwd: path.join(process.cwd(), "agent"), env: { ...process.env, CGO_ENABLED: "0" }, stdio: "ignore" });
     ({ prisma } = await import("@/lib/prisma"));

@@ -6,7 +6,7 @@ WORKDIR /app
 
 RUN apk add --no-cache libc6-compat openssl
 
-COPY package*.json ./
+COPY package*.json prisma.config.ts ./
 COPY prisma ./prisma/
 
 RUN npm ci
@@ -33,6 +33,8 @@ RUN mkdir -p public
 RUN npx next build
 # The self-updater (src/lib/selfUpdate/runner.ts) as plain Node, run from this image by a helper container
 RUN node scripts/build-updater.cjs /app/updater
+# What runs outside the Next.js bundle (migrations and the first-start seed), see the runner stage
+RUN node scripts/copy-runtime-deps.cjs /app/runtime prisma @prisma/client @prisma/adapter-better-sqlite3 bcryptjs
 
 # ─── Stage 3: runner ──────────────────────────────────────────────────────────
 FROM node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS runner
@@ -83,12 +85,12 @@ COPY --from=builder /app/.next/static ./.next/static
 RUN mkdir -p /app/.next/cache && chown nextjs:nodejs /app/.next/cache
 
 # ── Prisma runtime (migrations run at container start) ────────────────────────
+# The Prisma CLI and client, the SQLite driver and bcryptjs (verifies v1 password hashes
+# until they are rehashed on login), with everything they depend on
+COPY --from=builder /app/runtime/node_modules ./node_modules
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
-COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 COPY --from=builder /app/prisma              ./prisma
-COPY --from=builder /app/node_modules/prisma ./node_modules/prisma
-# bcryptjs — verifies v1 password hashes until they are rehashed on login
-COPY --from=builder /app/node_modules/bcryptjs ./node_modules/bcryptjs
+COPY --from=builder /app/prisma.config.ts    ./prisma.config.ts
 
 # ── Self-updater (Settings → Updates → Update now) ──────────────────────────
 COPY --from=builder /app/updater ./updater

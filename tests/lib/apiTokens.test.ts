@@ -20,7 +20,7 @@ const use = (token: string) => h.headers.set("authorization", `Bearer ${token}`)
 let admin: { id: string; role: string };
 
 beforeAll(async () => {
-  execSync("npx prisma db push --skip-generate", { env: { ...process.env }, stdio: "ignore" });
+  execSync("npx prisma db push", { env: { ...process.env }, stdio: "ignore" });
   admin = await prisma.user.create({ data: { email: "root@acme.com", name: "Root", password: "x", role: "admin" } });
 }, 60_000);
 afterAll(async () => {
