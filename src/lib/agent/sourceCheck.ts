@@ -17,14 +17,12 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import YAML from "yaml";
-import { prisma } from "../prisma";
-import { decryptSecret } from "../secretsCrypto";
 import { checkout } from "../deploy/git";
 import { remoteBranchHead } from "../apps/autoUpdate";
 import { checkComposeFiles, composePolicyTrusted, composeRuntimeViolations, ComposePolicyError, type ComposeViolation } from "../deploy/composePolicy";
 import { looksSecret, parseDotenv } from "../apps/dotenv";
 import { registryDigests } from "../registryDigests";
-import { registryAuthFor, type PullContext } from "../registryAuth";
+import { githubTokens, registryAuthFor, type PullContext } from "../registryAuth";
 import type { SourceType } from "../apps/config";
 
 export interface ExpectedEnv {
@@ -90,22 +88,17 @@ export interface SourceInput {
 }
 
 export interface CheckDeps {
-  branchHead(repo: string, branch: string): Promise<string>;
+  branchHead(repo: string, branch: string, pull?: PullContext): Promise<string>;
   /** Shallow checkout of the branch into dir */
-  fetchRepo(dir: string, repo: string, branch: string): Promise<void>;
+  fetchRepo(dir: string, repo: string, branch: string, pull?: PullContext): Promise<void>;
   /** null when the registry doesn't have the image; throws on auth or network errors */
   imageExists(image: string, pull: PullContext | undefined): Promise<boolean>;
 }
 
-async function githubToken(): Promise<string> {
-  const s = await prisma.settings.findUnique({ where: { id: "singleton" } });
-  return s?.githubToken ? decryptSecret(s.githubToken) : "";
-}
-
 export const defaultDeps: CheckDeps = {
-  branchHead: async (repo, branch) => remoteBranchHead(repo, branch, await githubToken()),
-  fetchRepo: async (dir, repo, branch) => {
-    await checkout(dir, repo, { branch }, { token: await githubToken(), log: () => {} });
+  branchHead: async (repo, branch, pull) => remoteBranchHead(repo, branch, await githubTokens(pull)),
+  fetchRepo: async (dir, repo, branch, pull) => {
+    await checkout(dir, repo, { branch }, { tokens: await githubTokens(pull), log: () => {} });
   },
   imageExists: async (image, pull) => {
     const auth = await registryAuthFor(image, pull);
@@ -307,15 +300,17 @@ export async function checkSource(input: SourceInput, deps: CheckDeps = defaultD
     const branch = input.gitBranch || "main";
     let reachable = false;
     try {
-      info.revision = await deps.branchHead(repo, branch);
+      info.revision = await deps.branchHead(repo, branch, input.pull);
       reachable = true;
     } catch (err) {
-      errors.push(`${(err as Error).message}. Check the URL and branch, and that the GitHub token in Settings can read the repository.`);
+      const msg = (err as Error).message;
+      // An access failure already says what to fix
+      errors.push(/GitHub|GITHUB_HOSTS/.test(msg) ? msg : `${msg}. Check the URL and branch, and that the GitHub token in Settings can read the repository.`);
     }
     if (reachable) {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dn-source-check-"));
       try {
-        await deps.fetchRepo(dir, repo, branch);
+        await deps.fetchRepo(dir, repo, branch, input.pull);
         if (input.sourceType === "git-compose") {
           const composePath = input.composePath || "docker-compose.yml";
           const text = readIf(path.join(dir, composePath));

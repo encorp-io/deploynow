@@ -206,8 +206,8 @@ async function chosen(id: string | null | undefined, projectId: string | null | 
   return r;
 }
 
-/** Every login for this context, one per host, in priority order. */
-async function resolveLogins(ctx: PullContext = {}): Promise<Resolved[]> {
+/** The logins this context may use, in priority order (several per host possible). */
+async function orderedRegistries(ctx: PullContext = {}): Promise<Registry[]> {
   const ordered: Registry[] = [];
   // The push registry first: a build must push (and the target pull) with that account
   const push = await chosen(ctx.pushRegistryId, ctx.projectId);
@@ -219,7 +219,12 @@ async function resolveLogins(ctx: PullContext = {}): Promise<Resolved[]> {
     orderBy: { createdAt: "asc" },
   });
   ordered.push(...shared.filter((r) => r.projectId), ...shared.filter((r) => !r.projectId));
+  return ordered;
+}
 
+/** Every login for this context, one per host, in priority order. */
+async function resolveLogins(ctx: PullContext = {}): Promise<Resolved[]> {
+  const ordered = await orderedRegistries(ctx);
   const out: Resolved[] = [];
   for (const r of ordered) {
     if (out.some((o) => o.host === r.host)) continue;
@@ -229,6 +234,25 @@ async function resolveLogins(ctx: PullContext = {}): Promise<Resolved[]> {
   if (!out.some((o) => o.host === "ghcr.io")) {
     const gh = await legacyGhcr();
     if (gh) out.push({ host: "ghcr.io", auth: gh });
+  }
+  return out;
+}
+
+/**
+ * GitHub tokens a Git fetch for this context may use, in the order to try them:
+ * the Settings GitHub token, then the ghcr.io logins the app may pull with (a
+ * GitHub Container Registry password is a GitHub token too). Only ever sent to
+ * GitHub hosts (tokenAllowedFor); labels name the token for the log, never its value.
+ */
+export async function githubTokens(ctx?: PullContext): Promise<{ label: string; token: string }[]> {
+  const out: { label: string; token: string }[] = [];
+  const settings = await prisma.settings.findUnique({ where: { id: "singleton" } });
+  const token = settings?.githubToken ? decryptSecret(settings.githubToken) : "";
+  if (token) out.push({ label: "the Settings GitHub token", token });
+  for (const r of await orderedRegistries(ctx)) {
+    if (r.host !== "ghcr.io") continue;
+    const password = decryptSecret(r.password);
+    if (password && !out.some((t) => t.token === password)) out.push({ label: `the registry login "${r.name}"`, token: password });
   }
   return out;
 }

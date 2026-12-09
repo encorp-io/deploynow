@@ -86,7 +86,7 @@ describe("Git apps", () => {
     const f = finder();
     const r = await checkApp(app.id, { finder: f });
     expect(r.state).toBe("queued");
-    expect(f.branchHead).toHaveBeenCalledWith("https://github.com/acme/api", "main");
+    expect(f.branchHead).toHaveBeenCalledWith("https://github.com/acme/api", "main", expect.objectContaining({ projectId: expect.any(String) }));
     const dep = await prisma.deployment.findFirstOrThrow({ where: { applicationId: app.id, trigger: "auto-update" } });
     expect(dep.commitSha).toBe(SHA_NEW);
     const run = await prisma.autoUpdateRun.findFirstOrThrow({ where: { applicationId: app.id } });

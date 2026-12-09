@@ -16,7 +16,9 @@ Private images (and private base images in builds) need a registry login. For ea
 
 Personal logins (**Account → My registry logins**) are only used when picked on an app, so an app never starts using someone's own credentials because of who clicked Deploy. For GHCR, use a GitHub token with `read:packages`.
 
-Private Git repositories (https only) use a GitHub token, passed to git through its environment, never in the URL.
+Private Git repositories (https only) use a GitHub token, passed to git through its environment, never in the URL. DeployNow tries the token in **Settings → GitHub** first, then the `ghcr.io` logins the app may use (in the order above), and stops at the first one GitHub accepts. Tokens are only sent to github.com and the hosts in `GITHUB_HOSTS`.
+
+The token only needs to read the repository. A fine-grained token needs the repository's owner (for example your organization) as **Resource owner**, the repository selected, **Repository permissions → Contents: Read-only**, and the organization's approval if it requires one. A classic token needs the `repo` scope, and **Configure SSO → Authorize** if the organization uses SAML SSO. When a token can't read the repository, GitHub answers `403 Write access to repository not granted` even though nothing is written; the deployment log says which tokens were tried.
 
 ## Ways to roll out a new version
 

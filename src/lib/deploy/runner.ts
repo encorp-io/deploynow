@@ -19,9 +19,8 @@ import { prisma } from "../prisma";
 import { dockerFor, toConnection } from "../endpoints";
 import { dockerErrorMessage } from "../docker/client";
 import { pullImage } from "../docker/recreate";
-import { allRegistryLogins, appPullContext, registryAuthFor, registryById, type PullContext } from "../registryAuth";
+import { allRegistryLogins, appPullContext, githubTokens, registryAuthFor, registryById, type PullContext } from "../registryAuth";
 import { withDockerCli, runCommand, type RegistryLogin } from "../docker/cliBridge";
-import { decryptSecret } from "../secretsCrypto";
 import { audit } from "../audit";
 import { notify } from "../notify";
 import { publicBaseUrl } from "../publicOrigin";
@@ -45,11 +44,6 @@ export const KEEP_IMAGES = 5;
 
 export function appNetworkName(app: { environment: Environment & { project: Project } }) {
   return `dn-${app.environment.project.slug}-${app.environment.slug}`.slice(0, 63);
-}
-
-async function githubToken(): Promise<string> {
-  const s = await prisma.settings.findUnique({ where: { id: "singleton" } });
-  return s?.githubToken ? decryptSecret(s.githubToken) : "";
 }
 
 async function registryLogins(ctx: PullContext): Promise<RegistryLogin[]> {
@@ -183,7 +177,7 @@ export async function runDeployment(deploymentId: string, ctx: RunContext = {}):
       log(`Fetching ${app.gitRepo} ${sha ? sha.slice(0, 12) : app.gitBranch}`);
       repoDir = path.join(workDir, "src");
       fs.mkdirSync(repoDir);
-      const c = await checkout(repoDir, app.gitRepo, { branch: app.gitBranch, sha }, { token: await githubToken(), log, signal: ctx.signal });
+      const c = await checkout(repoDir, app.gitRepo, { branch: app.gitBranch, sha }, { tokens: await githubTokens(appPullContext(app)), log, signal: ctx.signal });
       result.commitSha = c.sha;
       result.commitMessage = c.message;
       log(`Checked out ${c.sha.slice(0, 12)} ${c.message}`);
