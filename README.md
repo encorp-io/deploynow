@@ -17,28 +17,72 @@ Self-hosted control plane for your Docker machines: deploy apps, manage containe
 
 <br>
 
-<img alt="DeployNow projects view in dark mode" src="docs/screenshots/projects-dark.png" width="900">
+<img alt="An AI assistant deploys my-amazing-ai-product through DeployNow" src="docs/screenshots/agent-deploy.gif" width="900">
+
+<sub>Illustration of a real MCP session: an AI assistant takes an app to a running service with a domain. Secrets go through a link in DeployNow, never through the chat.</sub>
 
 </div>
 
 **DeployNow by [encorp.ai](https://encorp.ai)** replaces Portainer and Dokploy with one app. It talks to Docker directly on the machine it runs on and on remote machines, deploys your apps from images or Git, puts them behind Traefik with SSL, and backs up their data with encrypted restic snapshots. It runs as a single container with an embedded SQLite database.
 
-> DeployNow is v2 of Encorp Deployer, the Portainer update helper. Coming from v1? See [Upgrading from v1](docs/v2.md#upgrading-from-v1).
+## Five things it does best
 
-## A look inside
+### 1. Your AI agent deploys, and never sees a secret
 
-DeployNow ships with a dark theme by default and a matching light theme. Switch between light, dark and your system setting from the bottom of the sidebar.
+DeployNow has a built-in MCP server, so Claude, ChatGPT, Claude Code or Codex can take a repository to a running service: create the project and app, set variables, add a domain and a backup policy, check readiness and deploy. No tool takes or returns a secret value. The agent sends you a link, you type the secret into DeployNow, and the first deploy waits for your OK. Every call is listed on the project's "What the agent did" page. See [AI connectors](docs/ai-connectors.md).
 
 <table>
   <tr>
-    <td width="50%"><img alt="Sign in" src="docs/screenshots/sign-in-dark.png"></td>
-    <td width="50%"><img alt="A project with production and staging" src="docs/screenshots/project-dark.png"></td>
-  </tr>
-  <tr>
-    <td width="50%"><img alt="Projects in light mode" src="docs/screenshots/projects-light.png"></td>
-    <td width="50%"><img alt="Projects in dark mode" src="docs/screenshots/projects-dark.png"></td>
+    <td width="50%"><img alt="Secrets the agent asked for, entered by a person in DeployNow" src="docs/screenshots/agent-secrets-dark.png"></td>
+    <td width="50%"><img alt="What the agent did: every MCP call and request in a project" src="docs/screenshots/agent-activity-dark.png"></td>
   </tr>
 </table>
+
+### 2. Every machine you own, even behind NAT
+
+The local Docker socket, servers over SSH or TLS, and machines behind NAT or CGNAT through a small outbound agent with mutual TLS, so no port needs to be open. The Overview shows all of them with CPU, memory, disk and the latest deploy.
+
+<table>
+  <tr>
+    <td width="50%"><img alt="Overview with three machines, the latest deploy and alerts" src="docs/screenshots/overview-dark.png"></td>
+    <td width="50%"><img alt="Endpoints: a local socket, a VPS over TLS and a Raspberry Pi behind NAT" src="docs/screenshots/endpoints-dark.png"></td>
+  </tr>
+</table>
+
+### 3. From Git to a domain with SSL
+
+Deploy a Dockerfile or a compose file from GitHub, GitLab, Bitbucket or your own Git server, or an image from GHCR or Docker Hub. Each project has environments such as production and staging, each on its own machine. Traefik gets the Let's Encrypt certificate, and every deploy keeps its log and can be rolled back.
+
+<table>
+  <tr>
+    <td width="50%"><img alt="A project with production on a VPS and staging on a Raspberry Pi" src="docs/screenshots/project-dark.png"></td>
+    <td width="50%"><img alt="A compose app from Git with its domain and recent deployments" src="docs/screenshots/app-git-dark.png"></td>
+  </tr>
+</table>
+
+### 4. Backups you have actually restored
+
+restic backups of volumes, folders and databases to R2, S3, B2 or any S3 service, encrypted before upload. DeployNow prunes and checks the repository and runs a restore drill every month, so you know the backup works before you need it. See [Backups](docs/backups.md).
+
+<table>
+  <tr>
+    <td width="50%"><img alt="Backup activity: backup, prune, check and restore drill" src="docs/screenshots/backups-dark.png"></td>
+    <td width="50%"><img alt="The log of a successful restore drill" src="docs/screenshots/backups-drill-dark.png"></td>
+  </tr>
+</table>
+
+### 5. Bring the compose stacks you already run
+
+DeployNow finds the containers and compose stacks that already run on your machines and shows them under "Not managed by DeployNow", with logs and a console. When you are ready, it turns a stack into an app and keeps its named volumes and data.
+
+<table>
+  <tr>
+    <td width="50%"><img alt="Compose stacks that already run on a machine, not managed by DeployNow" src="docs/screenshots/projects-dark.png"></td>
+    <td width="50%"><img alt="Adopting a running compose stack as a DeployNow app" src="docs/screenshots/adopt-dark.png"></td>
+  </tr>
+</table>
+
+DeployNow ships with a dark theme by default and a matching light theme; switch between light, dark and your system setting from the bottom of the sidebar.
 
 ## Features
 
@@ -49,7 +93,7 @@ DeployNow ships with a dark theme by default and a matching light theme. Switch 
 
 **Apps and deploys**
 - Projects with environments (`production`, `staging`, ...) holding apps.
-- One-click templates for 22 apps (PostgreSQL, MySQL, Redis, n8n, WordPress, Ghost, Plausible, Umami, Gitea, Nextcloud, Vaultwarden, Grafana and more), with generated secrets, a domain and a nightly backup.
+- One-click templates for 22 apps (PostgreSQL, MySQL, Redis, WordPress, Ghost, Plausible, Umami, Gitea, Nextcloud, Vaultwarden, Grafana and more), with generated secrets, a domain and a nightly backup.
 - Deploy from a GHCR or Docker Hub image, a Dockerfile in Git, a compose file in Git, or a pasted compose file.
 - Zero-downtime replace for stateless apps, a full log for every deployment, and one-click rollback.
 - Push-to-deploy from GitHub webhooks, and pull request previews at `pr-<n>.<your preview domain>`.

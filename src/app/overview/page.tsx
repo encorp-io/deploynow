@@ -128,7 +128,7 @@ export default function OverviewPage() {
           </div>
           {data.log && (data.log.lines.length > 0 || isLive) ? (
             <div className="px-4 py-3 font-mono text-[11.8px] leading-[1.75] h-[214px] overflow-hidden bg-bg-primary/40 flex flex-col justify-end">
-              {data.log.lines.length ? data.log.lines.map((l, i) => <LogLine key={i} line={l} />) : <span className="text-text-muted">No log lines yet.</span>}
+              {data.log.lines.length ? <div className="shrink-0">{data.log.lines.map((l, i) => <LogLine key={i} line={l} />)}</div> : <span className="text-text-muted">No log lines yet.</span>}
             </div>
           ) : data.deployments.length === 0 ? (
             <div className="p-8 text-center text-sm text-text-muted flex-1 flex flex-col items-center justify-center gap-3">

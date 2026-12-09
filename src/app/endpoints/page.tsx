@@ -66,7 +66,7 @@ export default function EndpointsPage() {
                   <div className="min-w-0">
                     <h3 className="font-semibold text-text-primary truncate">{e.name}</h3>
                     <p className="text-xs text-text-muted truncate mt-0.5">
-                      {TYPE_LABEL[e.type]} · {e.type === "socket" ? e.host : `${e.username ? e.username + "@" : ""}${e.host}:${e.port}`}
+                      {TYPE_LABEL[e.type]} · {e.type === "socket" ? e.host : e.type === "agent" ? "connects out over mutual TLS" : `${e.username ? e.username + "@" : ""}${e.host}:${e.port}`}
                     </p>
                   </div>
                   <Badge tone={stateTone(e.status)}>{e.status}</Badge>
