@@ -60,20 +60,28 @@ describe("fetching with several tokens", () => {
     git(work, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "--quiet", "-m", "first");
     git(root, "clone", "--quiet", "--bare", work, path.join(root, "app.git"));
     git(path.join(root, "app.git"), "config", "http.receivepack", "false");
+    git(root, "clone", "--quiet", "--bare", work, path.join(root, "public.git"));
 
     server = http.createServer((req, res) => {
       const auth = req.headers.authorization ?? "";
       const user = auth.startsWith("Basic ") ? Buffer.from(auth.slice(6), "base64").toString() : "";
       seen.push(user);
-      if (!user) {
+      const url = new URL(req.url!, "http://x");
+      const isPublic = url.pathname.startsWith("/public.git/");
+      // GitHub: a public repository reads without a token, but a bad token is still refused
+      if (isPublic && user && user !== "x-access-token:GOOD") {
         res.writeHead(401, { "WWW-Authenticate": 'Basic realm="GitHub"' });
         return res.end();
       }
-      if (user !== "x-access-token:GOOD") {
+      if (isPublic) {
+        // fall through to the backend
+      } else if (!user) {
+        res.writeHead(401, { "WWW-Authenticate": 'Basic realm="GitHub"' });
+        return res.end();
+      } else if (user !== "x-access-token:GOOD") {
         res.writeHead(403, { "Content-Type": "text/plain" });
         return res.end("Write access to repository not granted.\n");
       }
-      const url = new URL(req.url!, "http://x");
       const env: Record<string, string> = {
           PATH: process.env.PATH ?? "",
           GIT_PROJECT_ROOT: root,
@@ -135,6 +143,16 @@ describe("fetching with several tokens", () => {
     await expect(
       checkout(dir, repoUrl, { branch: "main" }, { token: "BAD", log: () => {} }),
     ).rejects.toThrow(/GitHub refused the Settings GitHub token .*Contents: Read-only/);
+  });
+
+  it("still reads a public repository when every token is stale", async () => {
+    const publicUrl = repoUrl.replace(/app\.git$/, "public.git");
+    const dir = fs.mkdtempSync(path.join(root, "co-"));
+    const log: string[] = [];
+    const res = await checkout(dir, publicUrl, { branch: "main" }, { tokens: [{ label: "an old token", token: "STALE" }], log: (l) => log.push(l) });
+    expect(res.message).toBe("first");
+    expect(log.join("\n")).toMatch(/trying without a token/);
+    expect(await remoteBranchHead(publicUrl, "main", "STALE")).toMatch(/^[0-9a-f]{40}$/);
   });
 
   it("reads the branch head with the token that works", async () => {
