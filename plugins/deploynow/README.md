@@ -1,6 +1,6 @@
 # DeployNow plugin for Claude Code
 
-Version 1.4.0. Teaches Claude to prepare any repository for [DeployNow](https://deploynow.io) and to deploy it.
+Version 1.4.1. Teaches Claude to prepare any repository for [DeployNow](https://deploynow.io) and to deploy it.
 
 | Part | What it does |
 |---|---|

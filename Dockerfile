@@ -9,7 +9,15 @@ RUN apk add --no-cache libc6-compat openssl
 COPY package*.json prisma.config.ts ./
 COPY prisma ./prisma/
 
-RUN npm ci
+# Prisma's CLI parses the schema in WebAssembly. Under QEMU (the arm64 half of release
+# builds) V8's optimizing Wasm compiler produces wrong code for it, so `prisma generate`
+# fails with made-up schema errors ("The following fields do not exist in this model").
+# Every Prisma CLI call in the build therefore runs with --liftoff-only (V8's baseline Wasm
+# compiler), which is correct everywhere. The root postinstall (`prisma generate` without
+# that flag) is dropped from this stage's copy of package.json only; the dependencies'
+# install scripts (better-sqlite3, Prisma's engines, ...) still run as usual.
+ENV PRISMA_CLI="node --liftoff-only node_modules/prisma/build/index.js"
+RUN npm pkg delete scripts.postinstall && npm ci && $PRISMA_CLI generate
 
 # ─── Stage 2: builder ─────────────────────────────────────────────────────────
 FROM node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS builder
@@ -28,7 +36,9 @@ ENV DEPLOYNOW_VERSION=${DEPLOYNOW_VERSION}
 # DATABASE_URL is only needed for prisma db push at build time.
 ENV DATABASE_URL="file:/tmp/build-dummy.db"
 
-RUN npx prisma generate && npx prisma migrate deploy
+# The client was generated in the deps stage (node_modules/.prisma); check the migrations apply
+ENV PRISMA_CLI="node --liftoff-only node_modules/prisma/build/index.js"
+RUN $PRISMA_CLI migrate deploy
 RUN mkdir -p public
 RUN npx next build
 # The self-updater (src/lib/selfUpdate/runner.ts) as plain Node, run from this image by a helper container
