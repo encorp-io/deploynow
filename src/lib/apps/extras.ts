@@ -6,10 +6,12 @@ import type { Application } from "@prisma/client";
 import { prisma } from "../prisma";
 import { ConfigError, validateHost } from "./config";
 import { canUseRegistry, normalizeRegistryHost, type Actor } from "../registryAuth";
+import { canUseGitAccount } from "../gitAccounts";
+import { repoHost } from "../deploy/git";
 import { parseImageRef } from "../imageRef";
 import { canPlaceOn, previewDomainError } from "./placement";
 
-type Existing = Pick<Application, "sourceType" | "endpointId" | "buildEndpointId" | "registryId" | "pullRegistryId" | "image" | "previewsEnabled" | "previewDomain" | "previewOfId"> | null | undefined;
+type Existing = Pick<Application, "sourceType" | "endpointId" | "buildEndpointId" | "registryId" | "pullRegistryId" | "gitAccountId" | "gitRepo" | "image" | "previewsEnabled" | "previewDomain" | "previewOfId"> | null | undefined;
 
 /** Who is saving, and the project the app is in: registry logins are checked against both. */
 export interface ExtrasContext {
@@ -28,7 +30,7 @@ async function usableRegistry(raw: unknown, ctx: ExtrasContext, current: string 
 }
 
 export async function validateAppExtras(body: Record<string, unknown>, sourceType: string, endpointId: string, ctx: ExtrasContext, existing?: Existing) {
-  const out: { buildEndpointId?: string | null; registryId?: string | null; pullRegistryId?: string | null; previewsEnabled?: boolean; previewDomain?: string } = {};
+  const out: { buildEndpointId?: string | null; registryId?: string | null; pullRegistryId?: string | null; gitAccountId?: string | null; previewsEnabled?: boolean; previewDomain?: string } = {};
   const has = (k: string) => body[k] !== undefined;
 
   if (has("registryId")) out.registryId = await usableRegistry(body.registryId, ctx, existing?.registryId);
@@ -40,6 +42,17 @@ export async function validateAppExtras(body: Record<string, unknown>, sourceTyp
       const host = normalizeRegistryHost(parseImageRef(image).registry);
       if (r.host !== host) throw new ConfigError(`The image is on ${host}, but ${r.name} is a login for ${r.host}`);
     }
+  }
+  if (has("gitAccountId")) {
+    const id = body.gitAccountId ? String(body.gitAccountId) : null;
+    if (id && id !== existing?.gitAccountId) {
+      const a = await prisma.gitAccount.findUnique({ where: { id } });
+      if (!a || !canUseGitAccount(ctx.actor, a, ctx.projectId)) throw new ConfigError("That Git account doesn't exist, or this app can't use it");
+      const repo = typeof body.gitRepo === "string" ? body.gitRepo : existing?.gitRepo;
+      const host = repo ? repoHost(repo) : "";
+      if (host && host !== a.host) throw new ConfigError(`The repository is on ${host}, but ${a.name} is an account for ${a.host}`);
+    }
+    out.gitAccountId = id;
   }
   if (has("buildEndpointId")) {
     const id = body.buildEndpointId && body.buildEndpointId !== endpointId ? String(body.buildEndpointId) : null;

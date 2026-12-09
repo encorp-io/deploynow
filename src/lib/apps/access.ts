@@ -107,6 +107,7 @@ export function serializeApp(app: AppWithRelations, request?: Request) {
     buildEndpointId: app.buildEndpointId,
     registryId: app.registryId,
     pullRegistryId: app.pullRegistryId,
+    gitAccountId: app.gitAccountId,
     previewsEnabled: app.previewsEnabled,
     previewDomain: app.previewDomain,
     previewOfId: app.previewOfId,

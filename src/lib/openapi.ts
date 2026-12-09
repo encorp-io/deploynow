@@ -97,6 +97,7 @@ export const OPERATIONS: Op[] = [
   { method: "post", path: `/apps/${ID}/auto-update`, summary: "Check for an update now (deploys it inside the maintenance window); retry forgets the update that failed", tag: "Apps", access: "operator", body: { action: "check | retry" } },
   { method: "get", path: `/apps/${ID}/updates`, summary: "What the last update check found: a new image or commit for what the app runs, and newer tags (versions, commit builds)", tag: "Apps", access: "viewer" },
   { method: "post", path: `/apps/${ID}/updates`, summary: "Check the app for updates now (deploys nothing)", tag: "Apps", access: "viewer" },
+  { method: "post", path: `/apps/${ID}/git-access`, summary: "Check that DeployNow can read a Git app's repository and branch, with its Git account or { gitAccountId } before saving; says why the host refused", tag: "Apps", access: "operator" },
   { method: "get", path: `/apps/${ID}/webhook`, summary: "Push webhook URL", tag: "Apps", access: "admin" },
   { method: "post", path: `/apps/${ID}/webhook`, summary: "Rotate the webhook secret", tag: "Apps", access: "admin" },
   { method: "get", path: `/agent/requests/${ID}`, summary: "A request an AI connection left for a person (secrets to fill, a registry login, or a step to confirm); never returns values", tag: "Apps", access: "session" },
@@ -140,6 +141,13 @@ export const OPERATIONS: Op[] = [
   { method: "patch", path: `/registries/${ID}`, summary: "Update a registry login you manage", tag: "Registries", access: "viewer" },
   { method: "post", path: `/registries/${ID}`, summary: "Test a registry login you manage", tag: "Registries", access: "viewer" },
   { method: "delete", path: `/registries/${ID}`, summary: "Remove a registry login you manage", tag: "Registries", access: "viewer" },
+
+  // Git accounts
+  { method: "get", path: "/git-accounts", summary: "List your Git accounts and the shared ones (tokens masked); ?projectId= lists those an app in that project may use", tag: "Git accounts", access: "viewer" },
+  { method: "post", path: "/git-accounts", summary: "Add a Git account for private repositories: personal (yours) or shared (admins; project admins with projectId)", tag: "Git accounts", access: "viewer", body: { ownerType: "personal | shared", projectId: "string", name: "string", host: "string (github.com, gitlab.com, git.example.com)", username: "string (optional)", token: "string" } },
+  { method: "patch", path: `/git-accounts/${ID}`, summary: "Update a Git account you manage (a new host needs the token again)", tag: "Git accounts", access: "viewer" },
+  { method: "post", path: `/git-accounts/${ID}`, summary: "Test a Git account you manage; { repo } checks read access to that repository", tag: "Git accounts", access: "viewer", body: { repo: "https URL (optional)" } },
+  { method: "delete", path: `/git-accounts/${ID}`, summary: "Remove a Git account you manage", tag: "Git accounts", access: "viewer" },
 
   // Admin
   { method: "get", path: "/activity", summary: "Audit log", tag: "Admin", access: "operator" },
@@ -193,6 +201,7 @@ const TAG_TEXT: Record<string, string> = {
   Tasks: "Scheduled commands",
   Monitoring: "Alerts and host metrics",
   Registries: "Registry logins: personal and shared service accounts",
+  "Git accounts": "Tokens for private Git repositories, separate from registry logins",
   Admin: "Instance administration",
   Updates: "Image update tracking for unmanaged containers",
   Account: "Your API tokens (needs a signed-in session)",

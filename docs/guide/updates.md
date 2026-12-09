@@ -16,9 +16,19 @@ Private images (and private base images in builds) need a registry login. For ea
 
 Personal logins (**Account → My registry logins**) are only used when picked on an app, so an app never starts using someone's own credentials because of who clicked Deploy. For GHCR, use a GitHub token with `read:packages`.
 
-Private Git repositories (https only) use a GitHub token, passed to git through its environment, never in the URL. DeployNow tries the token in **Settings → GitHub** first, then the `ghcr.io` logins the app may use (in the order above), and stops at the first one GitHub accepts. Tokens are only sent to github.com and the hosts in `GITHUB_HOSTS`.
+## Private Git repositories
 
-The token only needs to read the repository. A fine-grained token needs the repository's owner (for example your organization) as **Resource owner**, the repository selected, **Repository permissions → Contents: Read-only**, and the organization's approval if it requires one. A classic token needs the `repo` scope, and **Configure SSO → Authorize** if the organization uses SAML SSO. When a token can't read the repository, GitHub answers `403 Write access to repository not granted` even though nothing is written; the deployment log says which tokens were tried.
+Git apps (https only) fetch private repositories with a **Git account**: a token for GitHub, GitLab, Bitbucket or your own Git server. Git accounts are separate from registry logins, because a token that pulls images (`read:packages`) usually can't read code. Add shared ones under **Settings → Git accounts** (admins, or project admins for their project) and your own under **Account → My Git accounts**.
+
+For a fetch, DeployNow tries in order: the account picked on the app's **Settings** tab, the project's shared accounts for the repository's host, the instance-wide ones, the GitHub token in **Settings → Registries** (GitHub only), and finally no token (public repositories). A token is only ever sent to its own account's host, passed to git through its environment, never in the URL. Personal accounts are used only when picked on an app.
+
+The token only needs to read the repository:
+
+- **GitHub, fine-grained token:** **Resource owner** = the organization that owns the repository, the repository selected (or All repositories), **Repository permissions → Contents: Read-only**, and the organization's approval if it requires one.
+- **GitHub, classic token:** the `repo` scope, and **Configure SSO → Authorize** if the organization uses SAML SSO.
+- **GitLab:** an access token with `read_repository` (user name `oauth2`). **Bitbucket:** an access token with Repositories: Read (user name `x-token-auth`).
+
+When a token can't read a repository, GitHub's git answers `403 Write access to repository not granted`, even though nothing is written. DeployNow asks GitHub's API why and says so in the deployment log: the token type and scopes, a missing SSO authorization, an organization policy, or that the repository isn't selected. **Check access** on the app's Settings tab, or **Test** on a Git account with a repository, runs the same check without deploying.
 
 ## Ways to roll out a new version
 

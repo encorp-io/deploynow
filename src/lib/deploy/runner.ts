@@ -19,7 +19,8 @@ import { prisma } from "../prisma";
 import { dockerFor, toConnection } from "../endpoints";
 import { dockerErrorMessage } from "../docker/client";
 import { pullImage } from "../docker/recreate";
-import { allRegistryLogins, appPullContext, githubTokens, registryAuthFor, registryById, type PullContext } from "../registryAuth";
+import { allRegistryLogins, appPullContext, registryAuthFor, registryById, type PullContext } from "../registryAuth";
+import { appGitContext, diagnoseGithubAccess, gitCredentials } from "../gitAccounts";
 import { withDockerCli, runCommand, type RegistryLogin } from "../docker/cliBridge";
 import { audit } from "../audit";
 import { notify } from "../notify";
@@ -177,7 +178,7 @@ export async function runDeployment(deploymentId: string, ctx: RunContext = {}):
       log(`Fetching ${app.gitRepo} ${sha ? sha.slice(0, 12) : app.gitBranch}`);
       repoDir = path.join(workDir, "src");
       fs.mkdirSync(repoDir);
-      const c = await checkout(repoDir, app.gitRepo, { branch: app.gitBranch, sha }, { tokens: await githubTokens(appPullContext(app)), log, signal: ctx.signal });
+      const c = await checkout(repoDir, app.gitRepo, { branch: app.gitBranch, sha }, { tokens: await gitCredentials(app.gitRepo, appGitContext(app)), log, signal: ctx.signal, diagnose: diagnoseGithubAccess });
       result.commitSha = c.sha;
       result.commitMessage = c.message;
       log(`Checked out ${c.sha.slice(0, 12)} ${c.message}`);

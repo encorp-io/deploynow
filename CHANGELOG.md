@@ -8,9 +8,14 @@ versions fix bugs. Every version upgrades the database by itself.
 
 ## [Unreleased]
 
+### Added
+
+- **Git accounts**, separate from registry logins: tokens for private repositories on GitHub, GitLab, Bitbucket or your own Git server. Shared ones under Settings → Git accounts (optionally for one project), your own under Account → My Git accounts, and a picker on each Git app. A token is only sent to its own host. `ghcr.io` registry logins are no longer used for Git.
+- **Check access** on a Git app, and **Test** with a repository on a Git account: says which account can read the repository, or why GitHub refused it (token type and scopes, SSO, organization policy, repository not selected). Deploy logs and readiness checks give the same reason. MCP: `list_git_accounts` and `check_git_access`.
+
 ### Fixed
 
-- Deploys from a private GitHub repository no longer fail with `403 Write access to repository not granted` when a working token is set as a `ghcr.io` registry login: DeployNow tries the Settings GitHub token, then the app's `ghcr.io` logins. When none can read the repository, the error says which tokens were tried and what permissions they need.
+- A Git deploy that GitHub refuses with `403 Write access to repository not granted` now says which tokens were tried and why each was refused, and tries without a token last, so a stale token can't break a public repository.
 
 ## [1.3.0] - 2026-12-09
 

@@ -22,7 +22,8 @@ import { remoteBranchHead } from "../apps/autoUpdate";
 import { checkComposeFiles, composePolicyTrusted, composeRuntimeViolations, ComposePolicyError, type ComposeViolation } from "../deploy/composePolicy";
 import { looksSecret, parseDotenv } from "../apps/dotenv";
 import { registryDigests } from "../registryDigests";
-import { githubTokens, registryAuthFor, type PullContext } from "../registryAuth";
+import { registryAuthFor, type PullContext } from "../registryAuth";
+import { diagnoseGithubAccess, gitCredentials, type GitContext } from "../gitAccounts";
 import type { SourceType } from "../apps/config";
 
 export interface ExpectedEnv {
@@ -85,20 +86,22 @@ export interface SourceInput {
   buildContext?: string;
   composeInline?: string;
   pull?: PullContext;
+  /** Which Git account fetches the repository */
+  git?: GitContext;
 }
 
 export interface CheckDeps {
-  branchHead(repo: string, branch: string, pull?: PullContext): Promise<string>;
+  branchHead(repo: string, branch: string, git?: GitContext): Promise<string>;
   /** Shallow checkout of the branch into dir */
-  fetchRepo(dir: string, repo: string, branch: string, pull?: PullContext): Promise<void>;
+  fetchRepo(dir: string, repo: string, branch: string, git?: GitContext): Promise<void>;
   /** null when the registry doesn't have the image; throws on auth or network errors */
   imageExists(image: string, pull: PullContext | undefined): Promise<boolean>;
 }
 
 export const defaultDeps: CheckDeps = {
-  branchHead: async (repo, branch, pull) => remoteBranchHead(repo, branch, await githubTokens(pull)),
-  fetchRepo: async (dir, repo, branch, pull) => {
-    await checkout(dir, repo, { branch }, { tokens: await githubTokens(pull), log: () => {} });
+  branchHead: async (repo, branch, git) => remoteBranchHead(repo, branch, await gitCredentials(repo, git), { diagnose: diagnoseGithubAccess }),
+  fetchRepo: async (dir, repo, branch, git) => {
+    await checkout(dir, repo, { branch }, { tokens: await gitCredentials(repo, git), log: () => {}, diagnose: diagnoseGithubAccess });
   },
   imageExists: async (image, pull) => {
     const auth = await registryAuthFor(image, pull);
@@ -300,17 +303,17 @@ export async function checkSource(input: SourceInput, deps: CheckDeps = defaultD
     const branch = input.gitBranch || "main";
     let reachable = false;
     try {
-      info.revision = await deps.branchHead(repo, branch, input.pull);
+      info.revision = await deps.branchHead(repo, branch, input.git);
       reachable = true;
     } catch (err) {
       const msg = (err as Error).message;
       // An access failure already says what to fix
-      errors.push(/GitHub|GITHUB_HOSTS/.test(msg) ? msg : `${msg}. Check the URL and branch, and that the GitHub token in Settings can read the repository.`);
+      errors.push(/refused|didn't accept|doesn't exist for|no Git account/.test(msg) ? msg : `${msg}. Check the URL and branch, and that a Git account can read the repository.`);
     }
     if (reachable) {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dn-source-check-"));
       try {
-        await deps.fetchRepo(dir, repo, branch, input.pull);
+        await deps.fetchRepo(dir, repo, branch, input.git);
         if (input.sourceType === "git-compose") {
           const composePath = input.composePath || "docker-compose.yml";
           const text = readIf(path.join(dir, composePath));
