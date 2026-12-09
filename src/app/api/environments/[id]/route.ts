@@ -29,7 +29,7 @@ export async function DELETE(request: Request, { params }: Params) {
   const { id } = await params;
   const env = await load(id);
   if (!env) return notFound("Environment");
-  const gate = await projectGate(env.projectId, "app.manage");
+  const gate = await projectGate(env.projectId, "project.admin");
   if (!gate.ok) return gate.response;
   const apps = await prisma.application.count({ where: { environmentId: id } });
   if (apps) return NextResponse.json({ error: "Delete or move this environment's apps first" }, { status: 409 });

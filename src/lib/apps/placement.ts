@@ -17,7 +17,10 @@ import { envOrigin, platformDomain } from "../publicOrigin";
 
 /** May this user run containers on the endpoint (create an app there, build there, make it a default)? */
 export function canPlaceOn(user: Subject, endpointId: string): boolean {
-  return can(user, "container.control", { endpointId });
+  // A project-limited AI connection can't control containers on the endpoint,
+  // but it may put its own projects' apps there when the person could.
+  const subject = user.projectScope ? { ...user, projectScope: null } : user;
+  return can(subject, "container.control", { endpointId });
 }
 
 export const PLACE_DENIED = "You don't have permission to run apps on that endpoint";

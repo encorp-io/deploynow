@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { startRegistration } from "@simplewebauthn/browser";
 import { Bot, Copy, Fingerprint, KeyRound, Plus, Trash2 } from "lucide-react";
 import { useApi } from "@/components/AppShell";
-import { Badge, Button, Card, ErrorText, Field, Input, Select, timeAgo } from "@/components/ui";
+import { Badge, Button, Card, ErrorText, Field, Input, Modal, Select, timeAgo } from "@/components/ui";
 import { useConfirm } from "@/components/feedback";
 import { GuideLink } from "@/components/GuideLink";
 
@@ -226,10 +226,13 @@ interface ConnectionRow {
   clientUri: string;
   redirectHost: string;
   role: string;
+  projectIds: string[];
   createdAt: string;
   lastUsedAt: string | null;
   lastUsedIp: string;
 }
+
+type ConnectionsData = { enabled: boolean; mcpUrl: string; connections: ConnectionRow[]; projects: { id: string; name: string }[] };
 
 const ROLE_LABEL: Record<string, string> = { viewer: "read only", operator: "operate", admin: "admin" };
 
@@ -237,12 +240,28 @@ const ROLE_LABEL: Record<string, string> = { viewer: "read only", operator: "ope
 export function ConnectedAppsCard() {
   const api = useApi();
   const confirm = useConfirm();
-  const [data, setData] = useState<{ enabled: boolean; mcpUrl: string; connections: ConnectionRow[] } | null>(null);
+  const [data, setData] = useState<ConnectionsData | null>(null);
+  const [scopeOf, setScopeOf] = useState<{ c: ConnectionRow; limit: boolean; picked: string[] } | null>(null);
+  const [scopeError, setScopeError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
-    const res = await api<{ enabled: boolean; mcpUrl: string; connections: ConnectionRow[] }>("/api/account/connections");
-    if (res.ok) setData(res.data as unknown as { enabled: boolean; mcpUrl: string; connections: ConnectionRow[] });
+    const res = await api<ConnectionsData>("/api/account/connections");
+    if (res.ok) setData(res.data as unknown as ConnectionsData);
   }, [api]);
+
+  async function saveScope() {
+    if (!scopeOf) return;
+    setSaving(true);
+    setScopeError("");
+    const res = await api(`/api/account/connections?id=${scopeOf.c.id}`, { method: "PATCH", body: { projectIds: scopeOf.limit ? scopeOf.picked : [] } });
+    setSaving(false);
+    if (!res.ok) return setScopeError(res.data.error ?? "Couldn't save");
+    setScopeOf(null);
+    load();
+  }
+
+  const projectNames = (ids: string[]) => ids.map((id) => data?.projects.find((p) => p.id === id)?.name ?? "a removed project").join(", ");
 
   useEffect(() => {
     load();
@@ -283,16 +302,52 @@ export function ConnectedAppsCard() {
                 <p className="text-text-primary truncate">
                   {c.name} <Badge tone={c.role === "admin" ? "warning" : "muted"}>{ROLE_LABEL[c.role] ?? c.role}</Badge>
                 </p>
+                <p className="text-xs text-text-muted">{c.projectIds.length ? `Only ${projectNames(c.projectIds)}` : "Every project"}</p>
                 <p className="text-xs text-text-muted">
                   {c.redirectHost ? `${c.redirectHost} · ` : ""}connected {timeAgo(c.createdAt)} · {c.lastUsedAt ? `used ${timeAgo(c.lastUsedAt)}${c.lastUsedIp ? ` from ${c.lastUsedIp}` : ""}` : "never used"}
                 </p>
               </div>
-              <Button variant="ghost" onClick={() => revoke(c)}>Disconnect</Button>
+              <div className="flex gap-1 shrink-0">
+                <Button variant="ghost" onClick={() => { setScopeError(""); setScopeOf({ c, limit: c.projectIds.length > 0, picked: c.projectIds }); }}>Projects</Button>
+                <Button variant="ghost" onClick={() => revoke(c)}>Disconnect</Button>
+              </div>
             </div>
           ))}
         </div>
       ) : (
         data.enabled && <p className="text-xs text-text-muted">No apps connected yet.</p>
+      )}
+      {scopeOf && (
+        <Modal icon={Bot} title={`Projects ${scopeOf.c.name} may use`} onClose={() => setScopeOf(null)}>
+          <div className="space-y-2">
+            <label className="flex items-center gap-2 text-sm text-text-primary cursor-pointer">
+              <input type="radio" checked={!scopeOf.limit} onChange={() => setScopeOf({ ...scopeOf, limit: false })} /> Every project I can reach
+            </label>
+            <label className="flex items-center gap-2 text-sm text-text-primary cursor-pointer">
+              <input type="radio" checked={scopeOf.limit} onChange={() => setScopeOf({ ...scopeOf, limit: true })} /> Only these projects
+            </label>
+            {scopeOf.limit && (
+              <div className="max-h-56 overflow-y-auto rounded-xl border border-border p-2 space-y-1">
+                {data.projects.map((p) => (
+                  <label key={p.id} className="flex items-center gap-2 text-sm text-text-secondary cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={scopeOf.picked.includes(p.id)}
+                      onChange={(e) => setScopeOf({ ...scopeOf, picked: e.target.checked ? [...scopeOf.picked, p.id] : scopeOf.picked.filter((x) => x !== p.id) })}
+                    />
+                    {p.name}
+                  </label>
+                ))}
+              </div>
+            )}
+            <p className="text-xs text-text-muted">A limited connection reads endpoints but can't control their containers. Projects it creates are added to its list.</p>
+            <ErrorText>{scopeError}</ErrorText>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="secondary" onClick={() => setScopeOf(null)}>Cancel</Button>
+              <Button onClick={saveScope} loading={saving} disabled={scopeOf.limit && scopeOf.picked.length === 0}>Save</Button>
+            </div>
+          </div>
+        </Modal>
       )}
     </Card>
   );

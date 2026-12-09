@@ -21,8 +21,8 @@ A connection acts as you, capped at the level you picked, and never above your o
 | Level | Tools |
 |---|---|
 | Read only | `prepare_app_for_deploynow`, `get_guide`, `list_endpoints`, `list_containers`, `inspect_container`, `container_stats`, `host_metrics`, `list_projects`, `get_app`, `list_deployments`, `get_monitoring` |
-| Operate | the above, plus `container_logs`, `control_container` (start, stop, restart, pause, kill), `deploy_app`, `get_deployment` (with its log), `rollback_app`, `cancel_deployment`, `list_backup_policies`, `list_backup_runs`, `get_backup_run`, `run_backup`, `list_tasks`, `run_task`, `list_activity` |
-| Admin | the above, plus `set_app_env` (add, change or remove environment variables and secrets) |
+| Operate | the above, plus `container_logs`, `control_container` (start, stop, restart, pause, kill), `deploy_app`, `get_deployment` (with its log), `rollback_app`, `cancel_deployment`, `list_backup_policies`, `list_backup_runs`, `get_backup_run`, `run_backup`, `list_tasks`, `run_task`, `list_activity`, and setting up new services: `create_project`, `create_environment`, `create_app`, `update_app_source`, `set_app_env` (plain values), `request_env_secrets`, `get_secret_request`, `get_app_readiness`, `get_confirmation`, `list_registry_logins`, `request_registry_login`, `add_domain`, `check_domain`, `remove_domain`, `list_backup_destinations`, `create_backup_policy`, `delete_backup_policy` |
+| Admin | the same tools; an admin may also pass `force` to `deploy_app` |
 
 Each tool calls the same API route the UI uses, so it gets the same permission checks and audit events.
 
@@ -36,7 +36,17 @@ Say *"prepare this app for deploy in DeployNow"* in a chat or coding agent that 
 
 For coding agents there is also a plugin: **Guide → Prepare an app with AI** downloads it for Claude Code (skill, `/deploynow:prepare`, `/deploynow:deploy` and this server's MCP connection) or OpenAI Codex (skill, `AGENTS.md` and the `config.toml` entry). The public copies are in [`plugins/`](../plugins), and this repository is a Claude Code marketplace: `/plugin marketplace add encorp-io/deploynow`, then `/plugin install deploynow@deploynow` (set `DEPLOYNOW_URL` for the connection).
 
-Never available to an AI app: deleting anything, revealing secret values, the container console, restores, recovery kits, and changing users, SSO, tokens or instance settings. Secret values are write-only, and `inspect_container` hides every environment variable value.
+### Secrets, confirmations and limits
+
+No tool accepts or returns a secret value. `set_app_env` refuses names and values that look like secrets (the same rules as **Import .env**, plus URLs with a password, private keys and JWTs); `MCP_ALLOW_SECRET_VALUES=true` turns that off for an instance that wants it. Instead, `request_env_secrets` and `request_registry_login` create a request with a link (`/agent/requests/<id>`): the person opens it in DeployNow, types the values (or lets DeployNow generate them) with a fresh 2FA code if they use 2FA, and the agent only learns which names are filled in.
+
+The first deploy of an app, `remove_domain` and `delete_backup_policy` don't run at once: they return `{confirmationRequired: true, url}`, and run when the person confirms on that page. Requests expire after 24 hours, and a connection may have 25 open at a time.
+
+`create_app` checks the source before it creates anything (branch, compose file and policy, images, `.env.example`, databases) and has `dry_run`; creating projects, environments, apps, domains and policies is idempotent. Each connection may create `MCP_MAX_APPS_PER_DAY` apps a day (default 5, 0 for no limit), and `create_app` warns when the endpoint has less than `MCP_LOW_MEMORY_MB` (default 1024) of free memory. `deploy_app` refuses an app that `get_app_readiness` says isn't ready.
+
+A connection can be limited to some projects on the consent screen, or later under **Account → AI connections → Projects**. It then sees and changes only those projects and the ones it creates, and can't use container logs or control, the audit log or tasks. Each project's **What the agent did** page lists what its connections did and the requests waiting for a person.
+
+Never available to an AI app: deleting projects, apps, environments, volumes or databases, revealing secret values, turning off the compose policy, the container console, restores, recovery kits, and changing users, SSO, tokens or instance settings. Secret values are write-only, and `inspect_container` hides every environment variable value.
 
 ## Audit and revocation
 

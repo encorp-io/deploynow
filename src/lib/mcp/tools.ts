@@ -32,111 +32,15 @@ import * as taskRoute from "@/app/api/tasks/[id]/route";
 import * as activityRoute from "@/app/api/activity/route";
 import { GUIDE_TOPICS, guideMarkdown, guideTopic, prepareAppInstructions } from "../guide";
 
-// Route handlers type their params precisely; here they are called generically
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Handler = (req: Request, ctx: { params: Promise<any> }) => Promise<Response> | Response;
-type JsonSchema = Record<string, unknown>;
+import { appId, call, containerId, deploymentId, endpointId, MarkdownResult, N, num, obj, S, str, thin, ToolError, type Handler, type Tool, type ToolContext } from "./helpers";
+import { AGENT_TOOLS, secretValue } from "./agentTools";
+import { looksSecret } from "../apps/dotenv";
 
-export interface ToolContext {
-  /** The MCP request, whose headers (Authorization, client IP) are passed on */
-  request: Request;
-  origin: string;
-}
-
-export class ToolError extends Error {}
-
-/** A tool result that is Markdown for the assistant to read, sent as text rather than JSON. */
-export class MarkdownResult {
-  constructor(readonly text: string) {}
-}
-
-export interface Tool {
-  name: string;
-  title: string;
-  description: string;
-  /** The lowest role that can use the tool; the route handler checks again */
-  minRole: Role;
-  readOnly: boolean;
-  destructive?: boolean;
-  inputSchema: JsonSchema;
-  run(args: Record<string, unknown>, ctx: ToolContext): Promise<unknown>;
-}
-
-const FORWARD = ["authorization", "x-real-ip", "x-forwarded-for", "x-forwarded-proto", "x-forwarded-host", "host", "user-agent"];
-
-/** Call a route handler in-process and return its JSON, or throw its error message. */
-async function call(
-  handler: Handler | undefined,
-  ctx: ToolContext,
-  path: string,
-  opts: { method?: string; params?: Record<string, string>; query?: Record<string, unknown>; body?: unknown } = {},
-): Promise<unknown> {
-  if (!handler) throw new ToolError("That operation isn't available");
-  const url = new URL(`/api${path}`, ctx.origin);
-  for (const [k, v] of Object.entries(opts.query ?? {})) if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, String(v));
-  const headers = new Headers();
-  for (const h of FORWARD) {
-    const v = ctx.request.headers.get(h);
-    if (v) headers.set(h, v);
-  }
-  if (opts.body !== undefined) headers.set("content-type", "application/json");
-  const req = new Request(url, { method: opts.method ?? "GET", headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) });
-  const res = await handler(req, { params: Promise.resolve(opts.params ?? {}) });
-  const text = await res.text();
-  let data: unknown = text;
-  try {
-    data = text ? JSON.parse(text) : null;
-  } catch {
-    /* not JSON */
-  }
-  if (!res.ok) {
-    const msg = data && typeof data === "object" && "error" in data ? String((data as { error: unknown }).error) : `Request failed (${res.status})`;
-    throw new ToolError(msg);
-  }
-  return data;
-}
-
-// ── argument helpers ──────────────────────────────────────────────────────────
-
-function str(args: Record<string, unknown>, key: string, required = true): string {
-  const v = args[key];
-  if (v === undefined || v === null || v === "") {
-    if (required) throw new ToolError(`${key} is required`);
-    return "";
-  }
-  if (typeof v !== "string" && typeof v !== "number") throw new ToolError(`${key} must be a string`);
-  const s = String(v).trim();
-  if (s.length > 200 || /[/?#\\]/.test(s)) throw new ToolError(`${key} is not a valid id`);
-  return s;
-}
-
-function num(args: Record<string, unknown>, key: string, min: number, max: number, dflt: number): number {
-  const v = args[key];
-  if (v === undefined || v === null || v === "") return dflt;
-  const n = Number(v);
-  if (!Number.isFinite(n)) throw new ToolError(`${key} must be a number`);
-  return Math.min(max, Math.max(min, Math.round(n)));
-}
-
-const obj = (properties: Record<string, JsonSchema>, required: string[] = []): JsonSchema => ({ type: "object", properties, required, additionalProperties: false });
-const S = (description: string): JsonSchema => ({ type: "string", description });
-const N = (description: string, minimum: number, maximum: number): JsonSchema => ({ type: "integer", description, minimum, maximum });
-
-const endpointId = S("Endpoint id, from list_endpoints");
-const containerId = S("Container id or name, from list_containers");
-const appId = S("App id, from list_projects");
-const deploymentId = S("Deployment id, from list_deployments");
-
-/** Downsample metric series so a week of samples doesn't flood the conversation. */
-function thin<T>(rows: T[], max = 60): T[] {
-  if (rows.length <= max) return rows;
-  const step = rows.length / max;
-  return Array.from({ length: max }, (_, i) => rows[Math.floor(i * step)]).concat(rows[rows.length - 1]);
-}
+export { MarkdownResult, ToolError, type Tool, type ToolContext } from "./helpers";
 
 // ── the tools ─────────────────────────────────────────────────────────────────
 
-export const TOOLS: Tool[] = [
+const BASE_TOOLS: Tool[] = [
   {
     name: "prepare_app_for_deploynow",
     title: "Prepare an app for DeployNow",
@@ -306,19 +210,6 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    name: "deploy_app",
-    title: "Deploy an app",
-    description: "Deploy or redeploy an app now. For Git apps, pass commitSha to deploy a specific commit; otherwise the branch head is used. Returns the queued deployment; follow it with get_deployment.",
-    minRole: "operator",
-    readOnly: false,
-    inputSchema: obj({ appId, commitSha: S("Full 40-character commit SHA (Git apps only, optional)") }, ["appId"]),
-    run: (a, ctx) => {
-      const id = str(a, "appId");
-      const commitSha = str(a, "commitSha", false);
-      return call(deployRoute.POST as Handler, ctx, `/apps/${id}/deploy`, { method: "POST", params: { id }, body: commitSha ? { commitSha } : {} });
-    },
-  },
-  {
     name: "rollback_app",
     title: "Roll back an app",
     description: "Roll an app back to an earlier successful deployment. Returns the queued rollback deployment.",
@@ -409,48 +300,10 @@ export const TOOLS: Tool[] = [
     run: (a, ctx) => call(activityRoute.GET as Handler, ctx, "/activity", { query: { search: typeof a.search === "string" ? a.search.slice(0, 200) : "", action: str(a, "action", false), limit: num(a, "limit", 1, 100, 30) } }),
   },
 
-  // ── admin ──
-  {
-    name: "set_app_env",
-    title: "Set environment variables",
-    description:
-      "Add, change or remove an app's environment variables. Variables you don't mention stay as they are. Secret values are encrypted and write-only: they are never shown again. The change takes effect on the next deploy.",
-    minRole: "admin",
-    readOnly: false,
-    inputSchema: obj(
-      {
-        appId,
-        set: {
-          type: "array",
-          description: "Variables to add or change",
-          items: obj({ key: S("Variable name"), value: S("Value"), secret: { type: "boolean", description: "Store encrypted and hide the value (default: keep the current kind, or plain for a new variable)" } }, ["key", "value"]),
-        },
-        remove: { type: "array", description: "Names of variables to remove", items: { type: "string" } },
-      },
-      ["appId"],
-    ),
-    run: async (a, ctx) => {
-      const id = str(a, "appId");
-      const set = Array.isArray(a.set) ? (a.set as Record<string, unknown>[]) : [];
-      const remove = new Set(Array.isArray(a.remove) ? a.remove.map(String) : []);
-      if (!set.length && !remove.size) throw new ToolError("Pass set or remove");
-      const app = (await call(appRoute.GET as Handler, ctx, `/apps/${id}`, { params: { id } })) as { env: { key: string; kind: string; value: string | null }[] };
-      // Existing secrets come back with value null, which the API reads as "keep"
-      const env = new Map(app.env.map((e) => [e.key, { key: e.key, kind: e.kind, value: e.value }]));
-      for (const k of remove) env.delete(k);
-      for (const v of set) {
-        const key = String(v.key ?? "").trim();
-        if (!key) throw new ToolError("Each variable needs a key");
-        const before = env.get(key);
-        const kind = v.secret === true ? "secret" : v.secret === false ? "plain" : before?.kind === "vault" ? "plain" : (before?.kind ?? "plain");
-        env.set(key, { key, kind, value: String(v.value ?? "") });
-      }
-      await call(appRoute.PATCH as Handler, ctx, `/apps/${id}`, { method: "PATCH", params: { id }, body: { env: [...env.values()] } });
-      const after = (await call(appRoute.GET as Handler, ctx, `/apps/${id}`, { params: { id } })) as { env: unknown };
-      return { updated: true, note: "Deploy the app for the change to take effect.", env: after.env };
-    },
-  },
 ];
+
+/** Every tool: the agent tools (lib/mcp/agentTools.ts) replace base tools of the same name. */
+export const TOOLS: Tool[] = [...BASE_TOOLS.filter((t) => !AGENT_TOOLS.some((a) => a.name === t.name)), ...AGENT_TOOLS];
 
 /** The highest role a caller acts with anywhere: their capped instance role or any capped binding. */
 export function reachRole(user: { role: string; bindings: { role: string }[] }): Role {
@@ -465,11 +318,51 @@ export function toolsFor(user: { role: string; bindings: { role: string }[] }): 
   return TOOLS.filter((t) => roleAtLeast(r, t.minRole));
 }
 
+/** Arguments and a short result for the audit log ("What the agent did"). Values of variables never go in. */
+export function auditDetails(tool: string, args: Record<string, unknown>, data: unknown, ctx: ToolContext): string {
+  const input = auditArgs(tool, args);
+  if (TOOLS.find((t) => t.name === tool)?.readOnly) return input;
+  let result = ctx.audit?.result;
+  if (result === undefined && data && typeof data === "object" && !Array.isArray(data)) {
+    const d = data as Record<string, unknown>;
+    // Ids and states only: enough to say what happened, never a listing of values
+    result = Object.fromEntries(Object.entries(d).filter(([k, v]) => /(Id|^id|status|created|confirmationRequired|dryRun|valid|updated|changed)$/.test(k) && (typeof v !== "object" || Array.isArray(v))));
+  }
+  let parsed: unknown = input;
+  try {
+    parsed = JSON.parse(input);
+  } catch {
+    /* cut off at 2000 characters: keep the text */
+  }
+  return JSON.stringify({ input: parsed, ...(result !== undefined ? { result } : {}) }).slice(0, 4000);
+}
+
 /** Tool arguments as they go into the audit log: secret values never do. */
+/** Field names whose value is never written to the audit log, whatever the tool. */
+const REDACTED_FIELDS = /^(value|values|password|passwd|token|secret|secrets|credentials?|private_?key|access_?key(_?id)?|secret_?key|api_?key)$/i;
+
+/**
+ * A tool's input for the audit log, without secrets: any field named like a
+ * value or credential, any field whose name looks like a secret (the Import .env
+ * rules), and any string that is itself a credential is replaced. Agents
+ * sometimes send what they shouldn't; the log must not keep it.
+ */
+function redact(v: unknown, key = "", depth = 0): unknown {
+  if (depth > 6) return "[…]";
+  // "key" and "keys" hold variable names, never values
+  if (key && !/^keys?$/i.test(key) && (REDACTED_FIELDS.test(key) || looksSecret(key))) return v === undefined || v === null || v === "" ? v : "[redacted]";
+  if (typeof v === "string") return secretValue(v) ? "[redacted]" : v;
+  if (Array.isArray(v)) return v.slice(0, 100).map((x) => redact(x, "", depth + 1));
+  if (v && typeof v === "object") {
+    return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, redact(x, k, depth + 1)]));
+  }
+  return v;
+}
+
 export function auditArgs(tool: string, args: Record<string, unknown>): string {
-  const copy: Record<string, unknown> = { ...args };
-  if (tool === "set_app_env" && Array.isArray(copy.set)) {
-    copy.set = (copy.set as Record<string, unknown>[]).map((v) => ({ key: v.key, secret: v.secret, value: "[redacted]" }));
+  const copy = redact(args) as Record<string, unknown>;
+  if (tool === "set_app_env" && Array.isArray(args.set)) {
+    copy.set = (args.set as Record<string, unknown>[]).map((v) => ({ key: v.key, ...(v.kind ? { kind: v.kind } : {}), ...(v.secret !== undefined ? { secret: v.secret } : {}), value: "[redacted]" }));
   }
   return JSON.stringify(copy).slice(0, 2000);
 }

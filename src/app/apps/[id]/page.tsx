@@ -47,7 +47,7 @@ interface AppView extends Omit<AppFormValue, "endpointId">, AutoUpdateValue, App
   domains: DomainRow[];
   deployments: Deployment[];
   containers: AppContainer[] | null;
-  can: { deploy: boolean; manage: boolean; secrets: boolean; logs: boolean; containerLogs: boolean; console: boolean };
+  can: { deploy: boolean; manage: boolean; env?: boolean; delete?: boolean; secrets: boolean; logs: boolean; containerLogs: boolean; console: boolean };
   buildEndpointId: string | null;
   registryId: string | null;
   pullRegistryId: string | null;
@@ -522,12 +522,12 @@ export default function AppPage({ params }: { params: Promise<{ id: string }> })
             Secrets are encrypted and never shown again; Vault values are read from Vault at each deploy. Both are masked in deploy logs.{" "}
             <GuideLink topic="environment">Variables and secrets</GuideLink>
           </p>
-          {app.can.secrets ? (
+          {app.can.env ?? app.can.secrets ? (
             <>
               <EnvEditor
                 rows={env}
                 onChange={setEnv}
-                canReveal
+                canReveal={app.can.secrets}
                 onReveal={reveal}
                 onImport={(rows) => {
                   setEnv(rows);
@@ -661,7 +661,7 @@ export default function AppPage({ params }: { params: Promise<{ id: string }> })
             <AppBuildSettings app={app} onSave={save} busy={busy === "save"} />
           )}
 
-          {(app.sourceType === "git-dockerfile" || app.sourceType === "git-compose") && app.can.manage && (
+          {(app.sourceType === "git-dockerfile" || app.sourceType === "git-compose") && app.can.secrets && (
             <Card className="p-5">
               <h3 className="text-sm font-semibold text-text-primary mb-1 flex items-center gap-2"><Webhook className="w-4 h-4" /> GitHub webhook</h3>
               <p className="text-sm text-text-muted mb-3">
@@ -679,7 +679,7 @@ export default function AppPage({ params }: { params: Promise<{ id: string }> })
             </Card>
           )}
 
-          {app.can.manage && (
+          {(app.can.delete ?? app.can.manage) && (
             <Card className="p-5 border-danger/40">
               <h3 className="text-sm font-semibold text-danger mb-1">Delete app</h3>
               <p className="text-sm text-text-muted mb-3">Stops and removes its containers. Named volumes are kept.</p>

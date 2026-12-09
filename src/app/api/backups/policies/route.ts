@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { readJson, requireUser } from "@/lib/apiAuth";
+import { can } from "@/lib/rbac";
 import { audit, clientIp } from "@/lib/audit";
 import { savePolicy, serializePolicy } from "@/lib/backup/service";
 import { backupError } from "@/lib/backup/http";
@@ -18,10 +19,13 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const gate = await requireUser("backup.manage");
+  const gate = await requireUser("backup.policy");
   if (!gate.ok) return gate.response;
   try {
-    const { policy, repo, repoCreated } = await savePolicy(await readJson(request));
+    const body = await readJson(request);
+    // DeployNow's own backup holds every secret it keeps: admins only
+    if (!body.endpointId && !can(gate.user, "backup.manage")) return NextResponse.json({ error: "Only admins can back up DeployNow itself" }, { status: 403 });
+    const { policy, repo, repoCreated } = await savePolicy(body);
     await audit({
       actor: { id: gate.user.id, email: gate.user.email },
       ip: clientIp(request),

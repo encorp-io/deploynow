@@ -96,10 +96,12 @@ describe("projects", () => {
     expect((await projects.POST(req("POST", { name: "y", endpointId: "cmissing0000000000000000x" }))).status).toBe(404);
   });
 
-  it("needs admin to create and hides projects from unbound users", async () => {
+  it("needs operator to create and hides projects from unbound users", async () => {
     const pr = await newProject("Private");
-    signInAs("operator");
+    signInAs("viewer");
     expect((await projects.POST(req("POST", { name: "Nope" }))).status).toBe(403);
+    signInAs("operator");
+    expect((await projects.POST(req("POST", { name: "Ops" }))).status).toBe(201);
     signInAs("operator", { role: "operator" as never });
     // operators see every project instance-wide
     expect((await project.GET(req("GET"), p({ id: pr.id }))).status).toBe(200);
@@ -149,7 +151,7 @@ describe("apps", () => {
     expect(r.status).toBe(200);
     expect(JSON.stringify(r.body)).not.toContain("tok-123456");
     expect(r.body.env).toEqual([{ key: "A", kind: "plain", value: "1" }, { key: "TOKEN", kind: "secret", value: null, hasValue: true }]);
-    expect(r.body.can).toEqual({ deploy: true, manage: true, secrets: true, logs: true, containerLogs: true, console: true });
+    expect(r.body.can).toEqual({ deploy: true, manage: true, env: true, delete: true, secrets: true, logs: true, containerLogs: true, console: true });
     expect(r.body.containers).toBeNull();
     const stored = await prisma.application.findUniqueOrThrow({ where: { id } });
     expect(stored.env).not.toContain("tok-123456");
@@ -164,8 +166,10 @@ describe("apps", () => {
     await newApp(envId, { name: "same" });
     const dup = await json(await apps.POST(req("POST", { environmentId: envId, name: "same", image: "y" })));
     expect(dup.status).toBe(409);
-    signInAs("operator");
+    signInAs("viewer");
     expect((await apps.POST(req("POST", { environmentId: envId, name: "op", image: "y" }))).status).toBe(403);
+    signInAs("operator");
+    expect((await apps.POST(req("POST", { environmentId: envId, name: "op", image: "y" }))).status).toBe(201);
   });
 
   it("updates settings, keeps secrets and guards env changes", async () => {
@@ -179,9 +183,12 @@ describe("apps", () => {
     expect(decryptSecret(env[0].value)).toBe("keep-me-1");
     expect((await appRoute.PATCH(req("PATCH", { slug: "other" }), p({ id }))).status).toBe(400);
     expect((await appRoute.PATCH(req("PATCH", { image: "-x" }), p({ id }))).status).toBe(400);
-    // An operator binding can't touch the app config at all
-    signInAs("operator");
+    // A viewer can't touch the app config at all; an operator can, but can't delete the app
+    signInAs("viewer");
     expect((await appRoute.PATCH(req("PATCH", { image: "a" }), p({ id }))).status).toBe(403);
+    signInAs("operator");
+    expect((await appRoute.PATCH(req("PATCH", { image: "nginx:3", env: [{ key: "S", kind: "secret", value: null }, { key: "B", value: "3" }] }), p({ id }))).status).toBe(200);
+    expect((await appRoute.DELETE(req("DELETE"), p({ id }))).status).toBe(403);
     expect((await appRoute.GET(req("GET"), p({ id: "cmissing0000000000000000x" }))).status).toBe(404);
   });
 

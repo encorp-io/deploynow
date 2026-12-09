@@ -11,8 +11,10 @@ interface Option {
   text: string;
 }
 
-export default function ConsentForm(props: { query: string; clientName: string; clientUri: string; returnTo: string; email: string; options: Option[]; initialRole: string; server: string }) {
+export default function ConsentForm(props: { query: string; clientName: string; clientUri: string; returnTo: string; email: string; options: Option[]; initialRole: string; server: string; projects: { id: string; name: string }[] }) {
   const [role, setRole] = useState(props.initialRole);
+  const [limit, setLimit] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState<"" | "allow" | "deny">("");
   const [error, setError] = useState("");
 
@@ -20,7 +22,7 @@ export default function ConsentForm(props: { query: string; clientName: string; 
     setBusy(decision);
     setError("");
     try {
-      const res = await fetch("/api/oauth/authorize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: props.query, decision, role }) });
+      const res = await fetch("/api/oauth/authorize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: props.query, decision, role, projectIds: limit ? picked : [] }) });
       const data = await res.json();
       if (!res.ok || !data.redirect) throw new Error(data.error || "Something went wrong");
       window.location.assign(data.redirect);
@@ -63,13 +65,42 @@ export default function ConsentForm(props: { query: string; clientName: string; 
           </p>
         </fieldset>
 
+        {props.projects.length > 0 && (
+          <fieldset className="space-y-2">
+            <legend className="text-xs font-medium text-text-secondary mb-2">Which projects?</legend>
+            <label className="flex items-center gap-2 text-sm text-text-primary cursor-pointer">
+              <input type="radio" name="limit" checked={!limit} onChange={() => setLimit(false)} /> Every project I can reach
+            </label>
+            <label className="flex items-center gap-2 text-sm text-text-primary cursor-pointer">
+              <input type="radio" name="limit" checked={limit} onChange={() => setLimit(true)} /> Only these projects
+            </label>
+            {limit && (
+              <div className="max-h-44 overflow-y-auto rounded-xl border border-border bg-bg-secondary/50 p-2 space-y-1">
+                {props.projects.map((p) => (
+                  <label key={p.id} className="flex items-center gap-2 text-sm text-text-secondary px-1 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={picked.includes(p.id)}
+                      onChange={(e) => setPicked(e.target.checked ? [...picked, p.id] : picked.filter((x) => x !== p.id))}
+                    />
+                    {p.name}
+                  </label>
+                ))}
+              </div>
+            )}
+            {limit && (
+              <p className="text-xs text-text-muted">A limited connection can read endpoints but not control their containers, and works only in the projects you pick and the ones it creates.</p>
+            )}
+          </fieldset>
+        )}
+
         {error && <ErrorText>{error}</ErrorText>}
 
         <div className="flex gap-2 justify-end pt-1">
           <Button variant="secondary" onClick={() => answer("deny")} loading={busy === "deny"} disabled={!!busy}>
             Cancel
           </Button>
-          <Button onClick={() => answer("allow")} loading={busy === "allow"} disabled={!!busy}>
+          <Button onClick={() => answer("allow")} loading={busy === "allow"} disabled={!!busy || (limit && picked.length === 0)}>
             Allow
           </Button>
         </div>

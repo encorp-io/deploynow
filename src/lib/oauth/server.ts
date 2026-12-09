@@ -24,6 +24,40 @@ const TOUCH_MS = 60_000;
 
 const random = (prefix: string) => prefix + crypto.randomBytes(32).toString("base64url");
 
+/** A grant's stored project limit ("" = none) as rbac's projectScope. */
+export function grantProjectScope(projectIds: string | null | undefined): string[] | null {
+  const ids = String(projectIds ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  return ids.length ? ids : null;
+}
+
+/** Check a requested project limit: ids of projects that exist. Empty means every project. */
+export async function validProjectIds(raw: unknown): Promise<string[]> {
+  if (raw === undefined || raw === null || raw === "") return [];
+  if (!Array.isArray(raw) || raw.length > 100) throw new OAuthError("invalid_request", "Pick the projects as a list");
+  const list = raw.map((v) => String(v));
+  if (list.some((v) => !/^c[a-z0-9]{24}$/.test(v))) throw new OAuthError("invalid_request", "Unknown project");
+  const ids = [...new Set(list)];
+  const found = await prisma.project.findMany({ where: { id: { in: ids } }, select: { id: true } });
+  if (found.length !== ids.length) throw new OAuthError("invalid_request", "Unknown project");
+  return ids;
+}
+
+/** A project-limited connection made a project: it may work in it too. */
+export async function addProjectToGrant(grantId: string, projectId: string) {
+  const g = await prisma.oAuthGrant.findUnique({ where: { id: grantId } });
+  const ids = grantProjectScope(g?.projectIds);
+  if (!g || !ids || ids.includes(projectId)) return;
+  await prisma.oAuthGrant.update({ where: { id: grantId }, data: { projectIds: [...ids, projectId].join(",") } });
+}
+
+/** Change which projects one of a person's connections may touch ([] = all). */
+export async function setGrantProjects(id: string, userId: string, projectIds: string[]) {
+  const g = await prisma.oAuthGrant.findFirst({ where: { id, userId, revokedAt: null }, include: { client: true } });
+  if (!g) return null;
+  await prisma.oAuthGrant.update({ where: { id }, data: { projectIds: projectIds.join(",") } });
+  return g;
+}
+
 /** base64url(sha256(verifier)), RFC 7636 S256. */
 export function pkceChallenge(verifier: string): string {
   return crypto.createHash("sha256").update(verifier).digest("base64url");
@@ -94,14 +128,20 @@ export async function checkAuthorizeRequest(params: URLSearchParams, ctx: { issu
 }
 
 /** The person approved: record the grant and hand back the redirect with a one-time code. */
-export async function approve(user: { id: string; role: string; bindings?: { role: string; scopeType: string; scopeId: string }[] }, req: AuthorizeRequest, role: string, ctx: { issuer: string; mcpResource: string }) {
+export async function approve(
+  user: { id: string; role: string; bindings?: { role: string; scopeType: string; scopeId: string }[] },
+  req: AuthorizeRequest,
+  role: string,
+  ctx: { issuer: string; mcpResource: string },
+  projectIds: string[] = [],
+) {
   if (!isConnectionRole(role)) throw new OAuthError("invalid_scope", "Pick read only, operate or admin");
   if (!roleAtLeast(maxConnectionRole(user), role)) throw new OAuthError("invalid_scope", "A connection can't have more rights than you do", 403);
   // One grant per person and app: approving again updates it
   const existing = await prisma.oAuthGrant.findFirst({ where: { userId: user.id, clientId: req.client.id, revokedAt: null } });
   const grant = existing
-    ? await prisma.oAuthGrant.update({ where: { id: existing.id }, data: { role } })
-    : await prisma.oAuthGrant.create({ data: { userId: user.id, clientId: req.client.id, role } });
+    ? await prisma.oAuthGrant.update({ where: { id: existing.id }, data: { role, projectIds: projectIds.join(",") } })
+    : await prisma.oAuthGrant.create({ data: { userId: user.id, clientId: req.client.id, role, projectIds: projectIds.join(",") } });
   const code = random("dnac_");
   await prisma.oAuthCode.create({
     data: { hash: sha256(code), grantId: grant.id, redirectUri: req.redirectUri, codeChallenge: req.codeChallenge, resource: ctx.mcpResource, expiresAt: new Date(Date.now() + CODE_TTL_S * 1000) },
@@ -249,7 +289,7 @@ export async function listGrants(userId: string) {
     } catch {
       /* none */
     }
-    return { id: g.id, name: g.client.name, clientUri: g.client.clientUri, redirectHost, role: g.role, scope: scopeForRole(g.role), createdAt: g.createdAt, lastUsedAt: g.lastUsedAt, lastUsedIp: g.lastUsedIp };
+    return { id: g.id, name: g.client.name, clientUri: g.client.clientUri, redirectHost, role: g.role, scope: scopeForRole(g.role), projectIds: grantProjectScope(g.projectIds) ?? [], createdAt: g.createdAt, lastUsedAt: g.lastUsedAt, lastUsedIp: g.lastUsedIp };
   });
 }
 

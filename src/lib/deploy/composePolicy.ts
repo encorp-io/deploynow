@@ -172,11 +172,42 @@ function isBindSource(src: string): boolean {
   return src.startsWith("/") || src.startsWith(".") || src.startsWith("~") || src.includes("$");
 }
 
+export interface ComposeViolation {
+  /** Short rule name, e.g. privileged, bind-mount, capabilities */
+  rule: string;
+  message: string;
+}
+
+function ruleOf(msg: string): string {
+  if (/privileged/.test(msg)) return "privileged";
+  if (/host path|mounts a /.test(msg)) return "bind-mount";
+  if (/capability/.test(msg)) return "capabilities";
+  if (/device/.test(msg)) return "devices";
+  if (/Traefik label/.test(msg)) return "traefik-labels";
+  if (/use_api_socket/.test(msg)) return "docker-socket";
+  if (/^Volume |volumes from/.test(msg)) return "volumes";
+  if (/^Network |network_mode|builds on the/.test(msg)) return "networks";
+  if (/ sets (pid|ipc|uts|userns_mode|cgroup):/.test(msg)) return "host-namespaces";
+  return "security";
+}
+
 /** Throws if the compose file asks for host access. Works on the file as written and on `docker compose config` output. */
 export function checkComposeRuntime(doc: unknown, opts: RuntimeOptions): void {
-  if (!isObj(doc) || composePolicyTrusted()) return;
-  const deny = (msg: string): never => {
-    throw new ComposePolicyError(`${msg}. ${TRUSTED_HINT}`);
+  if (composePolicyTrusted()) return;
+  const first = composeRuntimeViolations(doc, opts)[0];
+  if (first) throw new ComposePolicyError(`${first.message}. ${TRUSTED_HINT}`);
+}
+
+/**
+ * Every runtime rule the compose file breaks, in file order. Ignores
+ * DEPLOYNOW_COMPOSE_POLICY=trusted: callers that report (MCP create_app) say
+ * whether the policy is enforced here.
+ */
+export function composeRuntimeViolations(doc: unknown, opts: RuntimeOptions): ComposeViolation[] {
+  const found: ComposeViolation[] = [];
+  if (!isObj(doc)) return found;
+  const deny = (msg: string): void => {
+    found.push({ rule: ruleOf(msg), message: msg });
   };
   // "<slug>_" and not just "<slug>": otherwise app "shop" could name a volume shop-prod_db and get app "shop-prod"'s data
   const ownPrefix = `${opts.slug}_`;
@@ -270,4 +301,5 @@ export function checkComposeRuntime(doc: unknown, opts: RuntimeOptions): void {
       if (/^traefik\./i.test(k) && !own.has(k)) deny(`${s} sets the Traefik label ${k}: add domains to the app in DeployNow instead`);
     }
   }
+  return found;
 }

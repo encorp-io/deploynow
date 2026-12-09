@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { readJson, requireUser } from "@/lib/apiAuth";
+import { can } from "@/lib/rbac";
 import { audit, clientIp } from "@/lib/audit";
 import { savePolicy, serializePolicy } from "@/lib/backup/service";
 import { enqueueRun, getOrCreateRepo } from "@/lib/backup/worker";
@@ -24,10 +25,11 @@ export async function GET(_request: Request, { params }: Params) {
 
 export async function PATCH(request: Request, { params }: Params) {
   const { id } = await params;
-  const gate = await requireUser("backup.manage");
+  const gate = await requireUser("backup.policy");
   if (!gate.ok) return gate.response;
   const existing = await load(id);
   if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!existing.endpointId && !can(gate.user, "backup.manage")) return NextResponse.json({ error: "Only admins can change DeployNow's own backup" }, { status: 403 });
   try {
     const { policy } = await savePolicy(await readJson(request), existing);
     await audit({ actor: { id: gate.user.id, email: gate.user.email }, ip: clientIp(request), action: "backup.policy.update", targetType: "backup_policy", targetId: id, endpointId: policy.endpointId ?? undefined, message: `${gate.user.email} updated backup policy ${policy.name}` });

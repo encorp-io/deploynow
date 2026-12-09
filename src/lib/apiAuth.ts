@@ -11,7 +11,7 @@ import { prisma } from "./prisma";
 import { can, normalizeRole, type Binding, type Permission, type Role } from "./rbac";
 import { hasRecentStepUp } from "./sessions";
 import { bearerToken, lowerRole, resolveToken } from "./apiTokens";
-import { ACCESS_RE, resolveAccessToken } from "./oauth/server";
+import { ACCESS_RE, grantProjectScope, resolveAccessToken } from "./oauth/server";
 
 /** The OAuth access token from an Authorization header, if it looks like one. */
 export function oauthBearer(header: string | null | undefined): string | null {
@@ -32,6 +32,8 @@ export interface CurrentUser {
   tokenId?: string;
   /** Set for an OAuth connection (an AI app through /mcp): its grant and app name */
   oauth?: { grantId: string; clientName: string; resource: string };
+  /** Set when an AI connection is limited to some projects (see rbac.withinProjectScope) */
+  projectScope?: string[] | null;
 }
 
 async function headerValue(name: string): Promise<string | null> {
@@ -63,6 +65,7 @@ async function tokenUser(): Promise<CurrentUser | null | undefined> {
       stepUpAt: null,
       tokenId: `oauth:${c.grant.id}`,
       oauth: { grantId: c.grant.id, clientName: c.client.name, resource: c.resource },
+      projectScope: grantProjectScope(c.grant.projectIds),
     };
   }
   const token = bearerToken(header);

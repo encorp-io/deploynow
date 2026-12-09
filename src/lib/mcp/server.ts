@@ -7,7 +7,7 @@
  */
 import { audit, clientIp } from "../audit";
 import type { CurrentUser } from "../apiAuth";
-import { auditArgs, MarkdownResult, ToolError, toolsFor, type ToolContext } from "./tools";
+import { auditArgs, auditDetails, MarkdownResult, ToolError, toolsFor, type ToolContext } from "./tools";
 import { GUIDE_RESOURCE_PREFIX, GUIDE_TOPICS, guideMarkdown, guideTopic, prepareAppInstructions } from "../guide";
 
 export const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -16,7 +16,8 @@ const VERSION = "2.0";
 
 const INSTRUCTIONS = `DeployNow manages Docker hosts ("endpoints"), apps grouped in projects and environments, deployments, backups and scheduled tasks.
 Start with list_endpoints or list_projects to find ids. Deploys and backups run in the background: they return an id to follow with get_deployment or get_backup_run.
-Confirm with the user before stopping or killing containers, rolling back, or changing environment variables. Secret values are never shown, even to admins.
+Confirm with the user before stopping or killing containers, rolling back, or changing environment variables. Secret values are never shown, even to admins, and no tool accepts one: ask the person for secrets with request_env_secrets (and for registry tokens with request_registry_login), which give them a DeployNow link.
+To set up a new service: create_project, create_app (checks the repository, compose policy and images; use dry_run first), set_app_env for plain values, request_env_secrets for secrets, add_domain, create_backup_policy, get_app_readiness, then deploy_app. The first deploy, remove_domain and delete_backup_policy return confirmationRequired with a link for the person; follow those with get_confirmation.
 You act as the person who connected you, limited to the access they granted; a 403 means that person or this connection may not do it.
 When the user asks to prepare, dockerize or set up a project for DeployNow, call prepare_app_for_deploynow first and follow its instructions in their repository. For how-to questions about DeployNow, use get_guide.`;
 
@@ -64,7 +65,7 @@ async function handleOne(msg: RpcRequest, user: CurrentUser, ctx: ToolContext): 
           title: t.title,
           description: t.description,
           inputSchema: t.inputSchema,
-          annotations: { title: t.title, readOnlyHint: t.readOnly, destructiveHint: !!t.destructive, idempotentHint: t.readOnly, openWorldHint: false },
+          annotations: { title: t.title, readOnlyHint: t.readOnly, destructiveHint: !!t.destructive, idempotentHint: t.idempotent ?? t.readOnly, openWorldHint: false },
         })),
       });
     case "tools/call":
@@ -117,15 +118,16 @@ async function handleOne(msg: RpcRequest, user: CurrentUser, ctx: ToolContext): 
 async function callTool(name: string, args: Record<string, unknown>, user: CurrentUser, ctx: ToolContext) {
   const tool = toolsFor(user).find((t) => t.name === name);
   const via = user.oauth?.clientName ?? "an API token";
-  const base = { actor: { id: user.id, email: user.email }, ip: clientIp(ctx.request), action: "mcp.tool_call", targetType: "mcp_tool", targetId: name };
+  const base = { actor: { id: user.id, email: user.email }, ip: clientIp(ctx.request), action: "mcp.tool_call", targetType: "mcp_tool", targetId: name, via: `mcp:${via}` };
+  const callCtx: ToolContext = { ...ctx, user, audit: {} };
   if (!tool) {
     await audit({ ...base, outcome: "failure", message: `${user.email} tried unknown or unavailable AI tool ${name.slice(0, 80)} via ${via}` });
     return { isError: true, content: [{ type: "text", text: `Unknown tool or not allowed for this connection: ${name}` }] };
   }
   if (!args || typeof args !== "object" || Array.isArray(args)) args = {};
   try {
-    const data = await tool.run(args, ctx);
-    await audit({ ...base, message: `${user.email} ran ${name} via ${via}`, details: auditArgs(name, args) });
+    const data = await tool.run(args, callCtx);
+    await audit({ ...base, projectId: callCtx.audit?.projectId ?? null, message: `${user.email} ran ${name} via ${via}`, details: auditDetails(name, args, data, callCtx) });
     if (data instanceof MarkdownResult) return { content: [{ type: "text", text: data.text }] };
     const text = JSON.stringify(data, null, 1) ?? "null";
     return {
@@ -135,7 +137,7 @@ async function callTool(name: string, args: Record<string, unknown>, user: Curre
   } catch (err) {
     const message = err instanceof ToolError ? err.message : "Internal error";
     if (!(err instanceof ToolError)) console.error(`[mcp] ${name} failed:`, err instanceof Error ? err.message : err);
-    await audit({ ...base, outcome: "failure", message: `${user.email} ran ${name} via ${via}: ${message}`.slice(0, 1000), details: auditArgs(name, args) });
+    await audit({ ...base, projectId: callCtx.audit?.projectId ?? null, outcome: "failure", message: `${user.email} ran ${name} via ${via}: ${message}`.slice(0, 1000), details: auditArgs(name, args) });
     return { isError: true, content: [{ type: "text", text: message }] };
   }
 }
