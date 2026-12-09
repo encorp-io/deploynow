@@ -33,5 +33,5 @@ For Git apps, turn on **previews** and set a preview domain such as `preview.exa
 
 ## Templates and existing containers
 
-- **Templates** create ready apps (Postgres, Redis, n8n, Uptime Kuma and others) with generated passwords stored as secrets and a matching backup policy.
+- **Templates** create ready apps (Postgres, Redis, Uptime Kuma and others) with generated passwords stored as secrets and a matching backup policy.
 - Containers that ran before DeployNow show up under **Projects → Not managed by DeployNow**. A compose stack can be **adopted** as an app, keeping its containers and volumes.

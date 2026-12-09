@@ -8,6 +8,13 @@ versions fix bugs. Every version upgrades the database by itself.
 
 ## [Unreleased]
 
+### Fixed
+
+- Overview: the latest deploy's log no longer squashes its lines together when the log is longer
+  than the panel.
+- Endpoints: a machine that joins through the agent shows "connects out over mutual TLS" instead
+  of ":null".
+
 ## [1.4.1] - 2026-12-09
 
 Publishes the 1.4.0 changes as Docker images. The 1.4.0 release build failed before it
