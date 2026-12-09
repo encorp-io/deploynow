@@ -126,7 +126,7 @@ older version doesn't know the newer columns. To undo an upgrade:
 docker compose stop deployer
 docker run --rm -v deploynow_deployer_data:/data alpine sh -c \
   'ls /data/db-backups && cp /data/db-backups/deployer-<time>.db /data/deployer.db && rm -f /data/deployer.db-wal /data/deployer.db-shm'
-sed -i 's/^DEPLOYNOW_TAG=.*/DEPLOYNOW_TAG=1.1.0/' .env
+sed -i 's/^DEPLOYNOW_TAG=.*/DEPLOYNOW_TAG=1.2.0/' .env
 docker compose up -d
 ```
 
