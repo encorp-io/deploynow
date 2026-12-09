@@ -72,6 +72,72 @@ export function gitEnv(repoUrl: string, token?: string): Record<string, string |
   return env;
 }
 
+/** A token DeployNow may send to GitHub, with a name for the log (never the value). */
+export interface GitToken {
+  label: string;
+  token: string;
+}
+
+/** The tokens to try for this repository: only for GitHub hosts, each value once. */
+export function usableTokens(repoUrl: string, tokens: string | GitToken[] | undefined): GitToken[] {
+  if (!tokens || !tokenAllowedFor(repoUrl)) return [];
+  const list = typeof tokens === "string" ? [{ label: "the Settings GitHub token", token: tokens }] : tokens;
+  const seen = new Set<string>();
+  return list.filter((t) => t.token && !seen.has(t.token) && seen.add(t.token));
+}
+
+type GitFailure = "denied" | "unauthenticated" | "not-found";
+
+/** What git's output says went wrong, when it was about access. */
+export function gitAccessFailure(lines: string[]): GitFailure | null {
+  const text = lines.join("\n");
+  if (/Write access to repository not granted|returned error: 403|Permission to .* denied/i.test(text)) return "denied";
+  if (/could not read Username|terminal prompts disabled|Authentication failed|returned error: 401|Invalid username or (password|token)/i.test(text)) return "unauthenticated";
+  if (/Repository not found|returned error: 404/i.test(text)) return "not-found";
+  return null;
+}
+
+function ownerRepo(repoUrl: string): { owner: string; repo: string } {
+  try {
+    const parts = new URL(repoUrl).pathname.replace(/\.git$/, "").split("/").filter(Boolean);
+    return { owner: parts[0] ?? "", repo: parts.slice(0, 2).join("/") };
+  } catch {
+    return { owner: "", repo: repoUrl };
+  }
+}
+
+function joinLabels(labels: string[]): string {
+  return labels.length <= 1 ? labels.join("") : `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}`;
+}
+
+/**
+ * A plain explanation of an access failure. GitHub answers "Write access to
+ * repository not granted" (403) to a fetch when the token can't read the
+ * repository, which sends people looking for a write permission they don't need.
+ */
+export function explainGitAccess(failure: GitFailure, repoUrl: string, tried: string[]): string {
+  const { owner, repo } = ownerRepo(repoUrl);
+  const github = tokenAllowedFor(repoUrl);
+  if (!tried.length) {
+    return github
+      ? `${repo} is private or doesn't exist, and no GitHub token is set. Add a token that can read it in Settings → GitHub.`
+      : `${repo} needs credentials, and DeployNow only sends its GitHub token to github.com (and the hosts in GITHUB_HOSTS).`;
+  }
+  const who = joinLabels(tried);
+  const fix =
+    `A fine-grained token needs Resource owner ${owner || "the repository's owner"}, this repository selected (or All repositories), ` +
+    `Repository permissions → Contents: Read-only, and, if ${owner || "the organization"} requires approval for fine-grained tokens, an owner's approval ` +
+    `(Organization settings → Personal access tokens → Pending requests). A classic token needs the repo scope, and Configure SSO → Authorize if the organization uses SAML SSO. ` +
+    `Read access is enough; DeployNow never pushes.`;
+  if (failure === "denied") {
+    return `GitHub refused ${who} for ${repo} (403 "Write access to repository not granted", which GitHub also says when a token can't read the repository). ${fix}`;
+  }
+  if (failure === "unauthenticated") {
+    return `GitHub didn't accept ${who} for ${repo} (401): the token is wrong, expired or revoked. Set a new one in Settings → GitHub.`;
+  }
+  return `GitHub says ${repo} doesn't exist for ${who}: check the URL, or the token can't see this private repository. ${fix}`;
+}
+
 export interface CheckoutResult {
   sha: string;
   message: string;
@@ -81,18 +147,43 @@ export async function checkout(
   dir: string,
   repoUrl: string,
   ref: { branch: string; sha?: string },
-  opts: { token?: string; log: (line: string) => void; signal?: AbortSignal },
+  opts: { token?: string; tokens?: GitToken[]; log: (line: string) => void; signal?: AbortSignal },
 ): Promise<CheckoutResult> {
   if (!BRANCH_RE.test(ref.branch)) throw new Error("Invalid branch name");
   if (ref.sha && !SHA_RE.test(ref.sha)) throw new Error("Invalid commit");
-  const env = gitEnv(repoUrl, opts.token);
-  const run = (args: string[]) =>
-    runCommand("git", args, { cwd: dir, env, onOutput: opts.log, signal: opts.signal, timeoutMs: 5 * 60_000 });
+  const tokens = usableTokens(repoUrl, opts.tokens ?? opts.token);
+  let env = gitEnv(repoUrl);
+  const run = (args: string[], onOutput = opts.log) =>
+    runCommand("git", args, { cwd: dir, env, onOutput, signal: opts.signal, timeoutMs: 5 * 60_000 });
 
   await run(["init", "--quiet"]);
   await run(["remote", "add", "origin", repoUrl]);
   const target = ref.sha ?? `refs/heads/${ref.branch}`;
-  await run(["fetch", "--depth", "1", "--no-tags", "--quiet", "origin", target]);
+  // Each token in turn (the Settings token first, then GitHub logins this app may use);
+  // the next one is tried only when GitHub refused the last
+  const attempts: (GitToken | null)[] = tokens.length ? tokens : [null];
+  const tried: string[] = [];
+  for (let i = 0; i < attempts.length; i++) {
+    const t = attempts[i];
+    env = gitEnv(repoUrl, t?.token);
+    const lines: string[] = [];
+    try {
+      await run(["fetch", "--depth", "1", "--no-tags", "--quiet", "origin", target], (l) => lines.push(l));
+      for (const l of lines) opts.log(l);
+      if (t && i > 0) opts.log(`Fetched with ${t.label}`);
+      break;
+    } catch (err) {
+      const failure = gitAccessFailure(lines);
+      if (t) tried.push(t.label);
+      if (failure && i < attempts.length - 1) {
+        opts.log(`GitHub refused ${t?.label ?? "the request"}; trying ${attempts[i + 1]!.label}`);
+        continue;
+      }
+      for (const l of lines) opts.log(l);
+      if (failure) throw new Error(explainGitAccess(failure, repoUrl, tried));
+      throw err;
+    }
+  }
   await run(["-c", "advice.detachedHead=false", "checkout", "--quiet", "FETCH_HEAD"]);
   if (await hasSubmodules(dir)) {
     await run(["submodule", "update", "--init", "--recursive", "--depth", "1"]);

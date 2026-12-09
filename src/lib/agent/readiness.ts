@@ -44,7 +44,7 @@ export async function sourceInfoFor(app: ReadyApp, deps: CheckDeps = defaultDeps
   const stored = parseSourceInfo(app.sourceCheck);
   if (stored && stored.sourceKey === sourceKey(input)) {
     const git = app.sourceType === "git-compose" || app.sourceType === "git-dockerfile";
-    const head = git ? await deps.branchHead(app.gitRepo, app.gitBranch || "main").catch(() => null) : null;
+    const head = git ? await deps.branchHead(app.gitRepo, app.gitBranch || "main", appPullContext(app)).catch(() => null) : null;
     if (!git || !head || head === stored.revision) return { info: stored, errors: [], violations: [] };
   }
   const res = await checkSource({ ...input, pull: appPullContext(app) }, deps);
