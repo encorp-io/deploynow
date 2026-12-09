@@ -50,7 +50,7 @@ let endpointId = "";
 let proxyEndpointId = "";
 
 beforeAll(async () => {
-  execSync("npx prisma db push --skip-generate", { env: { ...process.env }, stdio: "ignore" });
+  execSync("npx prisma db push", { env: { ...process.env }, stdio: "ignore" });
   endpointId = (await prisma.endpoint.create({ data: { name: "local", type: "socket", host: "/var/run/docker.sock" } })).id;
   proxyEndpointId = (await prisma.endpoint.create({ data: { name: "edge", type: "socket", host: "/x.sock", proxyMode: "managed" } })).id;
 }, 60_000);

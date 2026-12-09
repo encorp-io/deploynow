@@ -40,7 +40,7 @@ let base = "";
 let healthy = true;
 
 beforeAll(async () => {
-  execSync("npx prisma db push --skip-generate", { env: { ...process.env }, stdio: "ignore" });
+  execSync("npx prisma db push", { env: { ...process.env }, stdio: "ignore" });
   server = http.createServer((q, s) => {
     if (q.url === "/kw") return s.end("hello deploynow");
     s.statusCode = healthy ? 200 : 503;

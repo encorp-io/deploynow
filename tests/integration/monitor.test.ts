@@ -37,7 +37,7 @@ describe.skipIf(!ready)("tasks and monitoring (real Docker)", () => {
   beforeAll(async () => {
     process.env.DATABASE_URL = `file:${path.join(dir, "it.db")}`;
     process.env.DEPLOYNOW_DATA_DIR = dir;
-    execSync("npx prisma db push --skip-generate", { env: { ...process.env }, stdio: "ignore" });
+    execSync("npx prisma db push", { env: { ...process.env }, stdio: "ignore" });
     const Docker = (await import("dockerode")).default;
     docker = new Docker({ socketPath: SOCKET });
     const { ensureImage } = await import("@/lib/backup/helper");

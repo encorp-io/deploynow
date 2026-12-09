@@ -43,7 +43,7 @@ let projB = "";
 let envA = "";
 
 beforeAll(async () => {
-  execSync("npx prisma db push --skip-generate", { env: { ...process.env }, stdio: "ignore" });
+  execSync("npx prisma db push", { env: { ...process.env }, stdio: "ignore" });
   endpointId = (await prisma.endpoint.create({ data: { name: "edge", type: "socket", host: "/x.sock" } })).id;
   await prisma.user.create({ data: { id: ALICE, email: "alice@test.local", name: "Alice", password: "x", role: "operator" } });
   await prisma.user.create({ data: { id: BOB, email: "bob@test.local", name: "Bob", password: "x", role: "operator" } });

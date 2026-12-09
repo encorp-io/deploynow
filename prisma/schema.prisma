@@ -4,7 +4,7 @@ generator client {
 
 datasource db {
   provider = "sqlite"
-  url      = env("DATABASE_URL")
+  // The URL comes from DATABASE_URL: prisma.config.ts for the CLI, the SQLite adapter in src/lib/prisma.ts for the app.
 }
 
 // ─── Identity & access ────────────────────────────────────────────────────────

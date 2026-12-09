@@ -16,16 +16,16 @@
 const { execFileSync } = require("child_process");
 const fs = require("fs");
 const path = require("path");
-const { PrismaClient } = require("@prisma/client");
+const { createPrismaClient } = require("./client.cjs");
 
-const SCHEMA = path.join(__dirname, "schema.prisma");
+const CONFIG = path.join(__dirname, "..", "prisma.config.ts");
 const MIGRATIONS = path.join(__dirname, "migrations");
 const KEEP_BACKUPS = 5;
 const log = (m) => console.log(`[deploynow] ${m}`);
 
 function prismaCli(args) {
   const cli = require.resolve("prisma/build/index.js");
-  execFileSync(process.execPath, [cli, ...args, `--schema=${SCHEMA}`], { stdio: "inherit", env: process.env });
+  execFileSync(process.execPath, [cli, ...args, `--config=${CONFIG}`], { stdio: "inherit", env: process.env });
 }
 
 function dbFile() {
@@ -47,7 +47,7 @@ function migrationNames() {
 async function main() {
   const file = dbFile();
   const existed = !!file && fs.existsSync(file) && fs.statSync(file).size > 0;
-  const prisma = new PrismaClient();
+  const prisma = createPrismaClient();
   let legacy = false;
   let pending = migrationNames();
   try {
@@ -81,14 +81,14 @@ async function main() {
     // Made by `prisma db push` (DeployNow before versioned migrations). The push only
     // adds what is missing and refuses anything that would lose data.
     log("Upgrading a database from before versioned migrations");
-    prismaCli(["db", "push", "--skip-generate"]);
+    prismaCli(["db", "push"]);
     // The push made the database match the whole current schema, so every migration
     // shipped with this version is already in it, not just the baseline.
     for (const name of migrationNames()) prismaCli(["migrate", "resolve", "--applied", name]);
   }
   prismaCli(["migrate", "deploy"]);
 
-  const after = new PrismaClient();
+  const after = createPrismaClient();
   try {
     await after.$queryRawUnsafe("PRAGMA journal_mode = WAL");
   } finally {

@@ -75,7 +75,7 @@ function hasShortComponent(der: Buffer) {
 let user: { id: string; email: string; name: string };
 
 beforeAll(async () => {
-  execSync("npx prisma db push --skip-generate", { env: { ...process.env }, stdio: "ignore" });
+  execSync("npx prisma db push", { env: { ...process.env }, stdio: "ignore" });
   user = await prisma.user.create({ data: { email: "pk@acme.com", name: "Pat", password: "x", role: "admin" } });
 }, 60_000);
 afterAll(async () => {
