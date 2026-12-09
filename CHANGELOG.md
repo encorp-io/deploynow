@@ -8,6 +8,10 @@ versions fix bugs. Every version upgrades the database by itself.
 
 ## [Unreleased]
 
+### Fixed
+
+- Deploys from a private GitHub repository no longer fail with `403 Write access to repository not granted` when a working token is set as a `ghcr.io` registry login: DeployNow tries the Settings GitHub token, then the app's `ghcr.io` logins. When none can read the repository, the error says which tokens were tried and what permissions they need.
+
 ## [1.3.0] - 2026-12-09
 
 An AI assistant can now take a repository all the way to a running service over MCP:
