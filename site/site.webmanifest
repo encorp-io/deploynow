@@ -1,0 +1,13 @@
+{
+  "name": "DeployNow",
+  "short_name": "DeployNow",
+  "description": "Open-source, self-hosted deploy platform your AI agent can drive over MCP.",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#05070d",
+  "theme_color": "#05070d",
+  "icons": [
+    { "src": "/assets/deploynow-icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/assets/deploynow-icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
