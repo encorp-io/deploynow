@@ -93,7 +93,17 @@ jobs:
         if: github.event_name != 'pull_request'
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
-        run: cosign sign --yes "${GHCR_IMAGE}@${DIGEST}"
+        # Sigstore's transparency log (Rekor) sometimes answers 500 for a minute or two;
+        # cosign gives up after 2 quick tries, so retry with a backoff before failing the publish.
+        run: |
+          for attempt in 1 2 3 4 5; do
+            cosign sign --yes "${GHCR_IMAGE}@${DIGEST}" && exit 0
+            [ "$attempt" -lt 5 ] || break
+            echo "::warning::cosign sign failed (attempt $attempt of 5), retrying in $((attempt * 20))s"
+            sleep $((attempt * 20))
+          done
+          echo "::error::cosign sign failed 5 times"
+          exit 1
 
   agent:
     name: Build & push agent image
@@ -155,7 +165,17 @@ jobs:
         if: github.event_name != 'pull_request'
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
-        run: cosign sign --yes "${AGENT_IMAGE}@${DIGEST}"
+        # Sigstore's transparency log (Rekor) sometimes answers 500 for a minute or two;
+        # cosign gives up after 2 quick tries, so retry with a backoff before failing the publish.
+        run: |
+          for attempt in 1 2 3 4 5; do
+            cosign sign --yes "${AGENT_IMAGE}@${DIGEST}" && exit 0
+            [ "$attempt" -lt 5 ] || break
+            echo "::warning::cosign sign failed (attempt $attempt of 5), retrying in $((attempt * 20))s"
+            sleep $((attempt * 20))
+          done
+          echo "::error::cosign sign failed 5 times"
+          exit 1
 
   # A release lists the exact image digests it shipped, so an install can check what it pulled
   release-digests:
