@@ -9,6 +9,7 @@ A static site with no build step, hosted on Cloudflare Pages:
 | `404.html` | Not-found page (Cloudflare Pages serves it automatically) |
 | `downloads/deploynow-ready.md`, `.zip` | Copies of the `deploynow-ready` skill from `skills/`, so it can be downloaded while the repository is private |
 | `robots.txt`, `sitemap.xml`, `llms.txt` | Search and AI-crawler files |
+| `site.webmanifest` | Web app manifest (name, icons, theme colour) |
 | `_headers` | Security headers, caching, and content types for the downloads |
 
 ## Search, AI answers (SEO, GEO, AEO)
@@ -52,4 +53,17 @@ npx serve site    # or: python3 -m http.server -d site
 
 Brand files in `assets/` are copies from `brand/`. Colours are the tokens at the top of `styles.css`; keep them in sync with `brand/README.md`.
 
-`assets/og.png` is the social preview (1200x630). Regenerate it by screenshotting the hero (without the install line and the product window) at that size after changing the hero.
+## Social previews (Open Graph)
+
+Every page (`index.html`, `terms.html`, `404.html`) has full Open Graph and Twitter card tags with absolute URLs: `og:title`, `og:description`, `og:url`, `og:type`, `og:site_name`, `og:image` (+ size, type, alt), `twitter:card=summary_large_image`. Icons: `favicon.svg`, `assets/favicon.ico`, `assets/apple-touch-icon.png` and `site.webmanifest`.
+
+The preview image is `assets/og-deploynow.jpg` (1200x630, ~100 KB, small enough for WhatsApp). Its source is `brand/og/og-image.html`. To change it, edit that file and run:
+
+```bash
+npm ci                      # for the Geist fonts
+node brand/og/render.mjs    # writes assets/og-deploynow.jpg and assets/og.png
+```
+
+`assets/og.png` is the same picture at the old URL, for links shared before the rename. LinkedIn, Slack and Discord cache previews per image URL, so when you change the picture, also give it a new file name and update the tags.
+
+After a deploy, check the preview with the [LinkedIn Post Inspector](https://www.linkedin.com/post-inspector/) (it also refreshes LinkedIn's cache), [opengraph.xyz](https://www.opengraph.xyz/url/https%3A%2F%2Fdeploynow.io) and the [Facebook Sharing Debugger](https://developers.facebook.com/tools/debug/?q=https%3A%2F%2Fdeploynow.io).
