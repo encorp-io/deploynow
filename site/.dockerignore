@@ -2,3 +2,4 @@ Dockerfile
 .dockerignore
 README.md
 _headers
+.env.example
