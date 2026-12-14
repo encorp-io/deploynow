@@ -3,3 +3,4 @@ Dockerfile
 README.md
 _headers
 .env.example
+.assetsignore
