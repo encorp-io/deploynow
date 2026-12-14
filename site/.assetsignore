@@ -1,0 +1,6 @@
+# Files in site/ that Cloudflare (wrangler deploy --assets ./site) must not serve
+Dockerfile
+nginx.conf
+.dockerignore
+.env.example
+README.md

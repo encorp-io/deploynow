@@ -67,3 +67,14 @@ node brand/og/render.mjs    # writes assets/og-deploynow.jpg and assets/og.png
 `assets/og.png` is the same picture at the old URL, for links shared before the rename. LinkedIn, Slack and Discord cache previews per image URL, so when you change the picture, also give it a new file name and update the tags.
 
 After a deploy, check the preview with the [LinkedIn Post Inspector](https://www.linkedin.com/post-inspector/) (it also refreshes LinkedIn's cache), [opengraph.xyz](https://www.opengraph.xyz/url/https%3A%2F%2Fdeploynow.io) and the [Facebook Sharing Debugger](https://developers.facebook.com/tools/debug/?q=https%3A%2F%2Fdeploynow.io).
+
+## Run it as a container (DeployNow)
+
+`Dockerfile` and `nginx.conf` here serve the same files with unprivileged nginx on port 8080, with the same headers as `_headers`, clean URLs (`/terms`), `404.html` and a `GET /health` check. Cloudflare ignores them.
+
+```bash
+docker build -t deploynow-site site
+docker run --rm -p 8080:8080 deploynow-site
+```
+
+In DeployNow: a **Dockerfile from Git** app with repository `encorp-io/deploynow`, branch `main`, Dockerfile `site/Dockerfile` and build context `site`, then a domain on port 8080. The page itself keeps `https://deploynow.io/` as its canonical address, so search engines treat other hosts as mirrors.
