@@ -9,12 +9,13 @@
 # does not use this file.
 FROM nginxinc/nginx-unprivileged:1.29-alpine
 
-COPY --chown=nginx:nginx nginx.conf /etc/nginx/conf.d/default.conf
-COPY --chown=nginx:nginx . /usr/share/nginx/html/
-# Files that only matter to the build or to Cloudflare
-RUN rm -f /usr/share/nginx/html/Dockerfile /usr/share/nginx/html/nginx.conf \
-          /usr/share/nginx/html/.dockerignore /usr/share/nginx/html/_headers \
-          /usr/share/nginx/html/README.md
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+# .dockerignore keeps the other build-only files out; nginx.conf has to be in
+# the context, so remove its copy from the web root (as root: the base image
+# switches to the unprivileged user).
+COPY . /usr/share/nginx/html/
+USER root
+RUN rm -f /usr/share/nginx/html/nginx.conf
 
 ENV PORT=8080
 EXPOSE 8080
