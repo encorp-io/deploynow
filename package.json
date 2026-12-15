@@ -36,7 +36,7 @@
     "next": "^16.5.0",
     "next-auth": "^5.0.0-beta.32",
     "node-forge": "^1.4.4",
-    "nodemailer": "^7.0.13",
+    "nodemailer": "^10.6.6",
     "postcss": "^8.5.34",
     "prisma": "^7.10.1",
     "qrcode": "^1.5.4",
