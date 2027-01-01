@@ -1,7 +1,7 @@
 # ─── Stage 1: deps ────────────────────────────────────────────────────────────
 # Pin digest to prevent silent supply-chain substitution.
 # Update intentionally: docker pull node:22-alpine && docker inspect --format='{{index .RepoDigests 0}}' node:22-alpine
-FROM node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS deps
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS deps
 WORKDIR /app
 
 RUN apk add --no-cache libc6-compat openssl
@@ -20,7 +20,7 @@ ENV PRISMA_CLI="node --liftoff-only node_modules/prisma/build/index.js"
 RUN npm pkg delete scripts.postinstall && npm ci && $PRISMA_CLI generate
 
 # ─── Stage 2: builder ─────────────────────────────────────────────────────────
-FROM node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS builder
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS builder
 WORKDIR /app
 
 RUN apk add --no-cache openssl
@@ -47,7 +47,7 @@ RUN node scripts/build-updater.cjs /app/updater
 RUN node scripts/copy-runtime-deps.cjs /app/runtime prisma @prisma/client @prisma/adapter-better-sqlite3 bcryptjs
 
 # ─── Stage 3: runner ──────────────────────────────────────────────────────────
-FROM node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS runner
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS runner
 # Marks DeployNow's own container: its env is never shown and consoles are refused (src/lib/containerProtection.ts)
 LABEL io.deploynow.self="true"
 WORKDIR /app
