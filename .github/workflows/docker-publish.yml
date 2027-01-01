@@ -197,7 +197,7 @@ jobs:
 
       # Creates the release when the release workflow hasn't yet; that workflow then fills in the notes
       - name: Attach to the release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           files: image-digests.txt
           prerelease: ${{ contains(github.ref_name, '-') }}
